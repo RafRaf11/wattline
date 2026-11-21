@@ -8,6 +8,12 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import kotlinx.coroutines.CoroutineScope
@@ -89,12 +95,45 @@ class ChargeService : Service() {
             String.format(Locale.US, "%+.1f W · %s", r.watts, r.mode.label)
         }
         val text = String.format(
-            Locale.US, "%d%% · %.2f V · %.1f °C", r.level, r.volts, r.tempC
+            Locale.US, "%d%% · %+.0f mA · %.2f V · %.1f °C",
+            r.level, r.amps * 1000, r.volts, r.tempC
         )
-        manager().notify(NOTIFICATION_ID, notification(title, text))
+        manager().notify(NOTIFICATION_ID, notification(title, text, wattIcon(r.watts)))
     }
 
-    private fun notification(title: String, text: String): Notification {
+    /**
+     * The watts, drawn into the status-bar icon itself.
+     *
+     * A status bar icon is about 24dp: two characters are legible, three are
+     * marginal, four are not. So this rounds to whole watts and keeps the
+     * minus sign when discharging, which is the most information that will
+     * survive at that size. The decimals are in the notification below it.
+     */
+    private fun wattIcon(watts: Double): Icon {
+        // Below 10 W a decimal still fits and matters - the difference between
+        // 2 W and 9 W is the difference between a dead charger and a slow one.
+        val label = if (kotlin.math.abs(watts) < 9.95) String.format(Locale.US, "%.1f", watts)
+                    else Math.round(watts).toInt().toString()
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = when (label.length) {
+                1 -> 86f
+                2 -> 72f
+                3 -> 54f
+                else -> 42f
+            }
+        }
+        val metrics = paint.fontMetrics
+        canvas.drawText(label, size / 2f, size / 2f - (metrics.ascent + metrics.descent) / 2, paint)
+        return Icon.createWithBitmap(bitmap)
+    }
+
+    private fun notification(title: String, text: String, icon: Icon? = null): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -104,7 +143,7 @@ class ChargeService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_bolt)
+            .apply { if (icon != null) setSmallIcon(icon) else setSmallIcon(R.drawable.ic_bolt) }
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)

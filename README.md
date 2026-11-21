@@ -158,6 +158,22 @@ foreground-service types, and the manifest says so in the subtype property.
 `POST_NOTIFICATIONS` is requested when the switch is first turned on, because
 without a notification the service cannot stay up.
 
+## The status bar
+
+The notification's small icon is drawn at run time with the current wattage in
+it, so the figure is visible without pulling the shade down - `14` while
+charging, `-2.4` while running on battery.
+
+The limit is pixels, not notifications: a status bar icon is about 24dp, where
+two characters are legible, three marginal and four not. So the icon shows one
+decimal below 10 W, where the difference between 2 W and 9 W matters, and whole
+watts above it. Voltage, current, level and temperature go in the notification
+text, which has room for all four.
+
+Counting the other apps' notifications to decide how much to show would need a
+`NotificationListenerService` - an invasive permission for a cosmetic gain, and
+unnecessary, since Android already drops overflow icons when the bar fills up.
+
 ## Build
 
 ```bash
