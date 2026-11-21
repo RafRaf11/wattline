@@ -107,3 +107,76 @@ private fun spanOf(points: List<Point>): String {
     val minutes = (points.last().t - points.first().t) / 60_000
     return if (minutes < 1) "last minute" else "last $minutes min"
 }
+
+/**
+ * Power against state of charge - the curve an EV owner would recognise.
+ *
+ * Time is the wrong axis for comparing two chargers: a slow one simply draws a
+ * longer picture of the same shape. Against state of charge the taper steps
+ * line up, and the moment the phone backs off is read straight off the x axis.
+ *
+ * Several readings fall on each percent, so each percent is reduced to its
+ * median. That removes the dip caused by the screen waking without flattening
+ * a genuine step.
+ */
+@Composable
+fun SocChart(
+    points: List<Point>,
+    lineColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val onSurface = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val byLevel: List<Pair<Int, Double>> = points
+        .filter { it.watts > 0.05 }
+        .groupBy { it.level }
+        .toSortedMap()
+        .map { (level, group) ->
+            val sorted = group.map { it.watts }.sorted()
+            level to sorted[sorted.size / 2]
+        }
+
+    Box(modifier.fillMaxWidth().height(170.dp)) {
+        if (byLevel.size < 2) {
+            Text(
+                "Needs at least two percent of charge to draw a curve.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = onSurface,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            return@Box
+        }
+
+        val maxWatts = max(5.0, ceil(byLevel.maxOf { it.second } / 5.0) * 5.0)
+        val firstLevel = byLevel.first().first
+        val lastLevel = byLevel.last().first
+        val span = max(1, lastLevel - firstLevel)
+
+        Canvas(Modifier.fillMaxWidth().height(170.dp).padding(top = 18.dp, bottom = 18.dp)) {
+            val w = size.width
+            val h = size.height
+
+            var gw = 0.0
+            while (gw <= maxWatts) {
+                val y = h - (gw / maxWatts * h).toFloat()
+                drawLine(onSurface.copy(alpha = 0.15f), Offset(0f, y), Offset(w, y), 1f)
+                gw += 5.0
+            }
+
+            val path = Path()
+            byLevel.forEachIndexed { i, (level, watts) ->
+                val x = w * (level - firstLevel) / span.toFloat()
+                val y = h - (watts / maxWatts * h).toFloat().coerceIn(0f, h)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, lineColor, style = Stroke(width = 4f))
+        }
+
+        Text("${maxWatts.toInt()} W", fontSize = 11.sp, color = onSurface,
+            modifier = Modifier.align(Alignment.TopStart))
+        Text("$firstLevel %", fontSize = 11.sp, color = onSurface,
+            modifier = Modifier.align(Alignment.BottomStart))
+        Text("$lastLevel %", fontSize = 11.sp, color = onSurface,
+            modifier = Modifier.align(Alignment.BottomEnd))
+    }
+}

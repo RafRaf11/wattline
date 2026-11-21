@@ -74,6 +74,9 @@ private fun App() {
 
     var reading by remember { mutableStateOf<Reading?>(null) }
     var showHistory by remember { mutableStateOf(false) }
+    // Against state of charge by default: it is the axis that makes a taper
+    // comparable between two chargers, which is the whole point of the curve.
+    var socAxis by remember { mutableStateOf(true) }
     var tick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -99,8 +102,8 @@ private fun App() {
         }
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            if (showHistory) HistoryScreen(store, tick)
-            else reading?.let { LiveScreen(it, store, tick) }
+            if (showHistory) HistoryScreen(store, tick, socAxis) { socAxis = it }
+            else reading?.let { LiveScreen(it, store, tick, socAxis) { socAxis = it } }
         }
     }
 }
@@ -108,7 +111,13 @@ private fun App() {
 // --- live ---------------------------------------------------------------
 
 @Composable
-private fun LiveScreen(r: Reading, store: ChargeStore, tick: Int) {
+private fun LiveScreen(
+    r: Reading,
+    store: ChargeStore,
+    tick: Int,
+    socAxis: Boolean,
+    onAxisChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val colour = colorFor(r.mode)
     var showRaw by remember { mutableStateOf(false) }
@@ -138,15 +147,19 @@ private fun LiveScreen(r: Reading, store: ChargeStore, tick: Int) {
         }
 
         Spacer(Modifier.height(20.dp))
+        AxisToggle(socAxis, onAxisChange)
+        Spacer(Modifier.height(8.dp))
         key(tick) {
-            WattChart(points = store.live.toList(), lineColor = colour)
+            val live = store.live.toList()
+            if (socAxis) SocChart(points = live, lineColor = colour)
+            else WattChart(points = live, lineColor = colour)
         }
 
         Spacer(Modifier.height(8.dp))
         store.current?.let { s ->
             Text(
                 "This charge: ${s.minutes} min, ${s.startLevel}% → ${s.endLevel}%, " +
-                    String.format(Locale.US, "peak %.1f W", s.peakWatts),
+                    String.format(Locale.US, "peak %.1f W, avg %.1f W", s.peakWatts, s.averageWatts()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -237,6 +250,24 @@ private fun ModeChip(r: Reading, colour: Color) {
     }
 }
 
+/** Which axis the curve is drawn against. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AxisToggle(socAxis: Boolean, onChange: (Boolean) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = socAxis,
+            onClick = { onChange(true) },
+            label = { Text("Charge %") },
+        )
+        FilterChip(
+            selected = !socAxis,
+            onClick = { onChange(false) },
+            label = { Text("Time") },
+        )
+    }
+}
+
 @Composable
 private fun Stat(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -271,11 +302,20 @@ private fun RawFields(r: Reading) {
 // --- history -------------------------------------------------------------
 
 @Composable
-private fun HistoryScreen(store: ChargeStore, tick: Int) {
+private fun HistoryScreen(
+    store: ChargeStore,
+    tick: Int,
+    socAxis: Boolean,
+    onAxisChange: (Boolean) -> Unit,
+) {
     val sessions = remember(tick / 10) { store.history() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
+        if (sessions.isNotEmpty()) {
+            AxisToggle(socAxis, onAxisChange)
+            Spacer(Modifier.height(12.dp))
+        }
         if (sessions.isEmpty()) {
             Text(
                 "Nothing yet. A charge is kept once it has run for a minute, " +
@@ -301,12 +341,14 @@ private fun HistoryScreen(store: ChargeStore, tick: Int) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         "${s.startLevel}% → ${s.endLevel}% in ${s.minutes} min · " +
-                            String.format(Locale.US, "peak %.1f W", s.peakWatts),
+                            String.format(Locale.US, "peak %.1f W · avg %.1f W",
+                                s.peakWatts, s.averageWatts()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    WattChart(points = s.points, lineColor = colour)
+                    if (socAxis) SocChart(points = s.points, lineColor = colour)
+                    else WattChart(points = s.points, lineColor = colour)
                 }
             }
         }

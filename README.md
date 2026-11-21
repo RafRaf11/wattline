@@ -118,6 +118,25 @@ One UI itself shows ("Superschnelles Laden", "Schnelles Laden", "Lädt"), to
 Note that readings taken above ~90% battery are useless: the charger is in
 constant-voltage taper and everything looks slow.
 
+## The charging curve
+
+The app draws power against **state of charge**, the way an EV charging curve
+is drawn, with a toggle back to time.
+
+Time is the wrong axis for comparing chargers: a slower one just draws a longer
+picture of the same shape. Against state of charge the taper steps line up, the
+point where the phone backs off is read straight off the x axis, and two
+chargers can be laid over each other honestly.
+
+Several readings land on each percent, so each percent is reduced to its
+median - that drops the dip caused by the screen waking without flattening a
+real step. The y axis starts at zero and rounds up to a 5 W ceiling rather than
+auto-scaling to the data, because auto-scaling makes a gentle taper look like a
+cliff.
+
+Each stored charge keeps its own curve, so past charges can be compared in the
+history list.
+
 ## Build
 
 ```bash

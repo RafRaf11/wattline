@@ -29,6 +29,13 @@ data class Session(
 ) {
     val minutes: Long get() = (endedAt - startedAt) / 60_000
 
+    /** Mean of the stored points, ignoring the idle tail once the phone is
+     *  full and drawing nothing. */
+    fun averageWatts(): Double {
+        val charging = points.filter { it.watts > 0.05 }
+        return if (charging.isEmpty()) 0.0 else charging.sumOf { it.watts } / charging.size
+    }
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("startedAt", startedAt)
         put("endedAt", endedAt)
