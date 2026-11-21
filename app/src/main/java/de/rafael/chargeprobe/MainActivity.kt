@@ -166,7 +166,7 @@ private fun LiveScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRowButtons {
             OutlinedButton(onClick = {
                 copy(context, "ChargeProbe", report(r))
             }) { Text("Copy readout") }
@@ -175,6 +175,11 @@ private fun LiveScreen(
                 if (csv.lines().size <= 2) toast(context, "No curve recorded yet")
                 else copy(context, "ChargeProbe CSV", csv)
             }) { Text("Copy CSV") }
+            OutlinedButton(onClick = {
+                // Everything at once, for pasting into a conversation: the live
+                // readout with every broadcast extra, then all stored curves.
+                copy(context, "ChargeProbe debug", report(r) + "\n" + store.asCsv())
+            }) { Text("Copy all") }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -266,6 +271,16 @@ private fun AxisToggle(socAxis: Boolean, onChange: (Boolean) -> Unit) {
             label = { Text("Time") },
         )
     }
+}
+
+/** The action buttons, wrapping rather than running off a narrow screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FlowRowButtons(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) { content() }
 }
 
 @Composable

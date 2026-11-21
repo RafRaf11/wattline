@@ -9,7 +9,18 @@ import java.util.Date
 import java.util.Locale
 
 /** One point on a session's curve. Kept small - these are stored verbatim. */
-data class Point(val t: Long, val watts: Double, val tempC: Double, val level: Int)
+data class Point(
+    val t: Long,
+    val watts: Double,
+    val tempC: Double,
+    val level: Int,
+    /** The raw mode fields, carried per point: a charge can change contract
+     *  part-way through, and a curve without them cannot be read back. */
+    val online: Int = -1,
+    val chargeType: Int = -1,
+    val chargerType: Int = -1,
+    val hvCharger: Boolean = false,
+)
 
 /**
  * One charge, from plugging in to pulling the cable out.
@@ -47,6 +58,8 @@ data class Session(
             points.forEach { p ->
                 put(JSONObject().apply {
                     put("t", p.t); put("w", p.watts); put("c", p.tempC); put("l", p.level)
+                    put("o", p.online); put("ct", p.chargeType)
+                    put("gt", p.chargerType); put("hv", p.hvCharger)
                 })
             }
         })
@@ -66,7 +79,11 @@ data class Session(
             val arr = o.optJSONArray("points") ?: JSONArray()
             for (i in 0 until arr.length()) {
                 val p = arr.getJSONObject(i)
-                s.points.add(Point(p.getLong("t"), p.getDouble("w"), p.getDouble("c"), p.getInt("l")))
+                s.points.add(Point(
+                    p.getLong("t"), p.getDouble("w"), p.getDouble("c"), p.getInt("l"),
+                    p.optInt("o", -1), p.optInt("ct", -1), p.optInt("gt", -1),
+                    p.optBoolean("hv", false),
+                ))
             }
             return s
         }
@@ -107,7 +124,10 @@ class ChargeStore(context: Context) {
             peakWatts = 0.0, mode = r.mode,
         ).also { current = it; lastStored = 0L }
 
-        val point = Point(r.at, r.watts, r.tempC, r.level)
+        val point = Point(
+            r.at, r.watts, r.tempC, r.level,
+            r.online, r.chargeType, r.chargerType, r.hvCharger,
+        )
         live.addLast(point)
         while (live.size > 2400) live.removeFirst()     // 40 minutes at 1 Hz
 
@@ -137,12 +157,18 @@ class ChargeStore(context: Context) {
         ?.sortedByDescending { it.startedAt }
         ?: emptyList()
 
+    /**
+     * Everything recorded, including the mode fields - a curve without them
+     * cannot be told apart from another charger\'s.
+     */
     fun asCsv(): String = buildString {
-        append("session_start,at,level,watts,temp_C\n")
+        append("session_start,at,level,watts,temp_C,mode,online,charge_type,charger_type,hv_charger\n")
         (history() + listOfNotNull(current)).forEach { s ->
             s.points.forEach { p ->
                 append("${stamp(s.startedAt)},${stamp(p.t)},${p.level},")
-                append(String.format(Locale.US, "%.2f,%.1f%n", p.watts, p.tempC))
+                append(String.format(Locale.US, "%.2f,%.1f,", p.watts, p.tempC))
+                append("${ChargeMode.of(p.online, p.hvCharger).name},${p.online},")
+                append("${p.chargeType},${p.chargerType},${p.hvCharger}\n")
             }
         }
     }
