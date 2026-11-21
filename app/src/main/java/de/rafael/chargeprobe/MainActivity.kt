@@ -302,6 +302,17 @@ private fun RawFields(r: Reading) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp)) {
+            val seconds = r.extrasAgeMs / 1000
+            Text(
+                "From the sticky battery broadcast, last changed " +
+                    (if (seconds < 1) "just now" else "${seconds}s ago") +
+                    ". The system re-sends it only when something material " +
+                    "changes - minutes apart when idle - so these sit still " +
+                    "while the gauge above keeps moving.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
             Text(
                 "max_charging_current and _voltage are 0 on this phone, so the " +
                     "charger side cannot be measured - only what reaches the battery.",

@@ -22,6 +22,11 @@ data class Reading(
     val maxChargingVoltage: Int,
     val settling: Boolean,
     val extras: List<Pair<String, String>>,
+    /** How long ago the broadcast extras last changed. They come from the
+     *  sticky ACTION_BATTERY_CHANGED, which the system re-sends only when it
+     *  judges something material to have changed - minutes apart when idle -
+     *  so a still block is normal and worth saying out loud. */
+    val extrasAgeMs: Long,
 ) {
     val watts: Double get() = amps * volts
     val mode: ChargeMode get() = ChargeMode.of(online, hvCharger)
@@ -69,6 +74,8 @@ class Sampler(private val context: Context) {
     private val recent = ArrayDeque<Double>()
     private var lastOnline = Int.MIN_VALUE
     private var onlineChangedAt = 0L
+    private var lastExtras: List<Pair<String, String>> = emptyList()
+    private var extrasChangedAt = 0L
 
     fun read(): Reading {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -93,6 +100,11 @@ class Sampler(private val context: Context) {
             key to (extras.get(key)?.toString() ?: "null")
         } ?: emptyList()
 
+        if (dump != lastExtras) {
+            lastExtras = dump
+            extrasChangedAt = now
+        }
+
         return Reading(
             at = now,
             amps = median(recent),
@@ -108,6 +120,7 @@ class Sampler(private val context: Context) {
             maxChargingVoltage = extras?.getInt("max_charging_voltage", -1) ?: -1,
             settling = now - onlineChangedAt < 2000L,
             extras = dump,
+            extrasAgeMs = now - extrasChangedAt,
         )
     }
 
