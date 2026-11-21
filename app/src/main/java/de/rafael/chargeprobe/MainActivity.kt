@@ -141,7 +141,7 @@ private fun LiveScreen(
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             Stat("${r.level} %", "battery")
-            Stat(String.format(Locale.US, "%.0f mA", r.amps * 1000), "current")
+            Stat(String.format(Locale.US, "%+.0f mA", r.amps * 1000), "current")
             Stat(String.format(Locale.US, "%.2f V", r.volts), "voltage")
             Stat(String.format(Locale.US, "%.1f °C", r.tempC), "temp")
         }
@@ -214,7 +214,9 @@ private fun WattRing(watts: Double, colour: Color, settling: Boolean) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                if (settling) "—" else String.format(Locale.US, "%.1f", watts),
+                // An explicit sign both ways: "+13.8" charging, "-3.1" draining,
+                // so the direction reads at a glance and not only from the minus.
+                if (settling) "—" else String.format(Locale.US, "%+.1f", watts),
                 fontSize = 58.sp,
                 fontWeight = FontWeight.Light,
                 color = MaterialTheme.colorScheme.onSurface,
