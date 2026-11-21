@@ -100,10 +100,13 @@ class ChargeService : Service() {
         )
         val short = String.format(Locale.US, "%.1f W", r.watts)
         // Where the chip is available it prints the figure at the status bar's
-        // own text size, so the icon goes back to being a bolt: the number
+        // own text size, so the icon goes back to being a symbol: the number
         // drawn into a 24dp box would only repeat it, smaller.
         val icon = if (Build.VERSION.SDK_INT >= 36) null else wattIcon(r.watts)
-        manager().notify(NOTIFICATION_ID, notification(title, text, icon, short))
+        // The bolt means power is coming in. On battery it would be a small
+        // lie in the corner of the screen, so it becomes a plain battery.
+        val symbol = if (r.mode == ChargeMode.NONE) R.drawable.ic_battery else R.drawable.ic_bolt
+        manager().notify(NOTIFICATION_ID, notification(title, text, icon, short, symbol))
     }
 
     /**
@@ -152,6 +155,7 @@ class ChargeService : Service() {
         text: String,
         icon: Icon? = null,
         shortText: String = "",
+        symbol: Int = R.drawable.ic_bolt,
     ): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -162,7 +166,7 @@ class ChargeService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return Notification.Builder(this, CHANNEL)
-            .apply { if (icon != null) setSmallIcon(icon) else setSmallIcon(R.drawable.ic_bolt) }
+            .apply { if (icon != null) setSmallIcon(icon) else setSmallIcon(symbol) }
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)
