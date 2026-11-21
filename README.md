@@ -56,26 +56,42 @@ not let a shell read.
 
 ## The mapping, measured
 
-Four states on one phone, screen off, battery 46-57 %, over `adb`:
+Five states on one phone (SM-S911B, One UI), screen off, battery 46-59 %,
+read over `adb`. The label is what One UI itself showed at the time.
 
-| Charger | One UI calls it | `online` | `charge_type` | `charger_type` | `hv_charger` | battery-side |
-|---|---|---|---|---|---|---|
-| Samsung 25 W EP-TA800 (PPS) | Superschnelles Laden | **38** | 1 | 3 | true | 13.8 W |
-| Anker 65 W GaN (PPS) | — | **38** | 1 | 3 | true | 14.4 W |
-| MacBook Air M2 USB-C (PD, no PPS) | — | **19** | 1 | 1 | true | 5.0 W |
-| Samsung 25 W, fast charging switched off | Lädt | **19** | 1 | 0 → 1 | false → true | 2.6 W |
-| nothing plugged in | — | 1 | 0 | 0 | false | −4.3 W |
+| Charger | `online` | `charge_type` | `charger_type` | `hv_charger` | battery-side |
+|---|---|---|---|---|---|
+| Samsung 25 W EP-TA800, PPS — "Superschnelles Laden" | **38** | 1 | 3 | true | 13.8 W |
+| Anker 65 W GaN, PPS | **38** | 1 | 3 | true | 14.4 W |
+| 9 V high-voltage brick (AFC) | **6** | 1 | 1 | true | 11.6 W |
+| MacBook Air M2 USB-C port, PD without PPS | **19** | 1 | 1 | true | 5.0 W |
+| Apple 5 V 1 A charger (iPhone 5 era) | **3** | 1 | 0 | false | ~0 - 2.8 W |
+| Samsung 25 W with fast charging switched off | **19** | 1 | 0 → 1 | false → true | 2.6 W |
+| nothing plugged in | **1** | 0 | 0 | false | -4.3 W |
 
-**`online` is the PD-vs-PPS flag.** 38 is a PPS contract driving the
-direct-charging path; 19 is a plain PD contract, whether because the charger
-has no APDO or because the phone was told not to use one. `charger_type`
-tracks it (3 vs 1) and is worth reading as a cross-check.
+What each field is actually worth:
 
-**`hv_charger` is not the flag.** It reads `true` on the MacBook port as well,
-so it distinguishes "not a dumb 5 V supply" and nothing more.
+- **`online` is the one to read.** It separates all five states, including the
+  two that matter here: 38 = PPS contract driving the direct-charging path,
+  19 = plain PD. It is the `sec_battery` cable-type enum.
+- **`hv_charger`** separates "negotiated something above 5 V" (6, 19, 38) from
+  a dumb 5 V supply (3). It does **not** distinguish PPS from PD — it is true
+  on the MacBook port as well.
+- **`charger_type`** tracks `online` loosely (3 for PPS, 1 for PD and AFC,
+  0 for 5 V) and is worth reading only as a cross-check.
+- **`max_charging_current` / `max_charging_voltage`** are `0` in every single
+  state. VBUS volts and amps are unavailable at any privilege short of root,
+  so charger-side wattage cannot be computed on this phone.
 
-`max_charging_current` and `max_charging_voltage` stayed `0` in every state, so
-VBUS volts and amps are not available at any privilege level short of root.
+Switching fast charging off in One UI makes a 25 W PPS charger present as
+`online:19` — i.e. the same value as a charger that has no APDO at all. The
+field describes the contract in force, not what the charger is capable of.
+
+### A transient at plug-in
+
+For roughly a second after the cable goes in, the phone reports an
+intermediate state (`online:3`, then settling to its final value). Debounce
+the first second or two rather than reporting the first sample seen.
 
 ### Reading the current without lying to the user
 
