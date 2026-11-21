@@ -54,6 +54,27 @@ direct-charging path. Direct charging implies a PD **PPS** contract, so those
 two nodes are the ground truth — and they are exactly the ones SELinux will
 not let a shell read.
 
+## Observations so far
+
+Both readings are the same phone and the same Samsung 25 W charger (EP-TA800),
+taken over `adb`:
+
+| When | One UI says | `online` | `charge_type` | `charger_type` | `hv_charger` | battery | battery-side |
+|---|---|---|---|---|---|---|---|
+| 20 Nov, fast charging **off** in settings | "Lädt" | **19** | 1 | 0 → 1 | false → true | 48 % | 2.6 W |
+| 21 Nov, fast charging **on** | "Superschnelles Ladegerät angeschlossen" | **38** | 1 | 3 | true | 46 % | **12.3 W** |
+
+So `online = 38` travels with One UI's own "super fast" label, which on an S23
+means a PD **PPS** contract driving the direct-charging path, and `19` is what
+the same charger falls back to when super-fast charging is refused. That is one
+anchor per state, not a proof: `charger_type` moved too (0/1 vs 3), and neither
+value has been seen against a PD-only or a plain 5 V charger yet. Those two
+samples are what the calibration mode is for.
+
+Note the 12.3 W: that is power into the battery at 46 %, not what the brick
+delivers. A 25 W PPS charger at this state of charge and 39 °C is expected to
+look like this.
+
 ## Calibration, not guesswork
 
 `online` has been seen as **19** and as **38** on this phone in different
