@@ -137,6 +137,27 @@ cliff.
 Each stored charge keeps its own curve, so past charges can be compared in the
 history list.
 
+## Measuring with the screen off
+
+Without a foreground service the app is a cached process, and Android's freezer
+stops it within seconds of the home screen appearing - measured on this phone:
+CPU time stuck at exactly the same jiffy count for 75 seconds at `oom_score_adj
+910`. Setting the app to "unrestricted" in One UI's battery settings keeps it
+running for a while longer, but a cached process is still killable at any time
+and nothing restarts it, so an overnight curve cannot be trusted to it.
+
+The switch on the main screen starts `ChargeService`, which holds the process at
+`oom_score_adj 200` with an ongoing notification showing the live figure
+(`+14.4 W - USB-PD PPS`, `62 % - 4.17 V - 37.7 C`). The service owns the clock
+while it runs, so the screen does not sample in parallel and record the same
+charge twice, and it is `START_STICKY`, so a kill for memory is followed by a
+restart rather than silence.
+
+Its type is `specialUse`: measuring the battery is none of the defined
+foreground-service types, and the manifest says so in the subtype property.
+`POST_NOTIFICATIONS` is requested when the switch is first turned on, because
+without a notification the service cannot stay up.
+
 ## Build
 
 ```bash

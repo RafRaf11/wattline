@@ -69,10 +69,10 @@ private fun colorFor(mode: ChargeMode): Color = when (mode) {
 @Composable
 private fun App() {
     val context = LocalContext.current
-    val sampler = remember { Sampler(context) }
-    val store = remember { ChargeStore(context) }
+    Probe.ensure(context)
+    val store = Probe.store!!
+    val reading = Probe.reading
 
-    var reading by remember { mutableStateOf<Reading?>(null) }
     var showHistory by remember { mutableStateOf(false) }
     // Against state of charge by default: it is the axis that makes a taper
     // comparable between two chargers, which is the whole point of the curve.
@@ -81,9 +81,9 @@ private fun App() {
 
     LaunchedEffect(Unit) {
         while (true) {
-            val r = sampler.read()
-            store.observe(r)
-            reading = r
+            // The service owns the clock while it runs, so the screen does not
+            // sample in parallel and record the same charge twice.
+            if (!Probe.serviceRunning) Probe.sampleOnce(context)
             tick++
             delay(1000)
         }
@@ -165,7 +165,10 @@ private fun LiveScreen(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        BackgroundSwitch()
+
+        Spacer(Modifier.height(8.dp))
         FlowRowButtons {
             OutlinedButton(onClick = {
                 copy(context, "ChargeProbe", report(r))
@@ -272,6 +275,67 @@ private fun AxisToggle(socAxis: Boolean, onChange: (Boolean) -> Unit) {
             onClick = { onChange(false) },
             label = { Text("Time") },
         )
+    }
+}
+
+/**
+ * Starts and stops the foreground service.
+ *
+ * Without it the process is cached and Android freezes it within seconds of
+ * the home screen appearing, so a charge measured overnight simply stops being
+ * measured. Notifications permission is asked for first, because the service
+ * cannot run without a notification to show.
+ */
+@Composable
+private fun BackgroundSwitch() {
+    val context = LocalContext.current
+    var pending by remember { mutableStateOf(false) }
+
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            ChargeService.start(context)
+        } else {
+            toast(context, "Without notifications the service cannot stay running")
+        }
+        pending = false
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Measure with the screen off",
+                    style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (Probe.serviceRunning) "Running - the notification shows the watts"
+                    else "Otherwise the phone freezes the app once you leave it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = Probe.serviceRunning,
+                enabled = !pending,
+                onCheckedChange = { on ->
+                    if (!on) {
+                        ChargeService.stop(context)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pending = true
+                        ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        ChargeService.start(context)
+                    }
+                },
+            )
+        }
     }
 }
 
