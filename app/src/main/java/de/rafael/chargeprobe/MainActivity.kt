@@ -209,15 +209,15 @@ private fun WattRing(watts: Double, colour: Color, settling: Boolean) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                if (settling) "—" else String.format(Locale.US, "%.1f", kotlin.math.abs(watts)),
+                if (settling) "—" else String.format(Locale.US, "%.1f", watts),
                 fontSize = 58.sp,
                 fontWeight = FontWeight.Light,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            // Unplugged, the same gauge is showing the drain. Saying "into the
-            // battery" over a minus sign would be a small lie told large.
+            // The number keeps its sign, which makes one caption true both ways:
+            // -3.1 watts into the battery is 3.1 watts coming out of it.
             Text(
-                if (watts < -0.05) "watts out of the battery" else "watts into the battery",
+                "watts into the battery",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
