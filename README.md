@@ -54,26 +54,40 @@ direct-charging path. Direct charging implies a PD **PPS** contract, so those
 two nodes are the ground truth — and they are exactly the ones SELinux will
 not let a shell read.
 
-## Observations so far
+## The mapping, measured
 
-Both readings are the same phone and the same Samsung 25 W charger (EP-TA800),
-taken over `adb`:
+Four states on one phone, screen off, battery 46-57 %, over `adb`:
 
-| When | One UI says | `online` | `charge_type` | `charger_type` | `hv_charger` | battery | battery-side |
-|---|---|---|---|---|---|---|---|
-| 20 Nov, fast charging **off** in settings | "Lädt" | **19** | 1 | 0 → 1 | false → true | 48 % | 2.6 W |
-| 21 Nov, fast charging **on** | "Superschnelles Ladegerät angeschlossen" | **38** | 1 | 3 | true | 46 % | **12.3 W** |
+| Charger | One UI calls it | `online` | `charge_type` | `charger_type` | `hv_charger` | battery-side |
+|---|---|---|---|---|---|---|
+| Samsung 25 W EP-TA800 (PPS) | Superschnelles Laden | **38** | 1 | 3 | true | 13.8 W |
+| Anker 65 W GaN (PPS) | — | **38** | 1 | 3 | true | 14.4 W |
+| MacBook Air M2 USB-C (PD, no PPS) | — | **19** | 1 | 1 | true | 5.0 W |
+| Samsung 25 W, fast charging switched off | Lädt | **19** | 1 | 0 → 1 | false → true | 2.6 W |
+| nothing plugged in | — | 1 | 0 | 0 | false | −4.3 W |
 
-So `online = 38` travels with One UI's own "super fast" label, which on an S23
-means a PD **PPS** contract driving the direct-charging path, and `19` is what
-the same charger falls back to when super-fast charging is refused. That is one
-anchor per state, not a proof: `charger_type` moved too (0/1 vs 3), and neither
-value has been seen against a PD-only or a plain 5 V charger yet. Those two
-samples are what the calibration mode is for.
+**`online` is the PD-vs-PPS flag.** 38 is a PPS contract driving the
+direct-charging path; 19 is a plain PD contract, whether because the charger
+has no APDO or because the phone was told not to use one. `charger_type`
+tracks it (3 vs 1) and is worth reading as a cross-check.
 
-Note the 12.3 W: that is power into the battery at 46 %, not what the brick
-delivers. A 25 W PPS charger at this state of charge and 39 °C is expected to
-look like this.
+**`hv_charger` is not the flag.** It reads `true` on the MacBook port as well,
+so it distinguishes "not a dumb 5 V supply" and nothing more.
+
+`max_charging_current` and `max_charging_voltage` stayed `0` in every state, so
+VBUS volts and amps are not available at any privilege level short of root.
+
+### Reading the current without lying to the user
+
+While the MacBook was supplying only ~5 W, individual `current_now` samples
+swung to **-2356 mA**: the fuel gauge reports net current, so a radio burst
+that exceeds the input briefly turns "charging" into a negative number. Smooth
+the samples, or prefer `BATTERY_PROPERTY_CURRENT_AVERAGE`, before showing a
+figure to anyone.
+
+Sampling rates differ, too: `BATTERY_PROPERTY_CURRENT_NOW` reads the gauge live,
+while the broadcast extras refresh roughly every 10 seconds. Poll the property
+for the headline number and treat the extras as state.
 
 ## Calibration, not guesswork
 
