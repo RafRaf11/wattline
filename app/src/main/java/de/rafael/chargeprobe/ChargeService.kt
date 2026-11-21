@@ -98,42 +98,61 @@ class ChargeService : Service() {
             Locale.US, "%d%% · %+.0f mA · %.2f V · %.1f °C",
             r.level, r.amps * 1000, r.volts, r.tempC
         )
-        manager().notify(NOTIFICATION_ID, notification(title, text, wattIcon(r.watts)))
+        val short = String.format(Locale.US, "%.1f W", r.watts)
+        // Where the chip is available it prints the figure at the status bar's
+        // own text size, so the icon goes back to being a bolt: the number
+        // drawn into a 24dp box would only repeat it, smaller.
+        val icon = if (Build.VERSION.SDK_INT >= 36) null else wattIcon(r.watts)
+        manager().notify(NOTIFICATION_ID, notification(title, text, icon, short))
     }
 
     /**
      * The watts, drawn into the status-bar icon itself.
      *
-     * A status bar icon is about 24dp: two characters are legible, three are
-     * marginal, four are not. So this rounds to whole watts and keeps the
-     * minus sign when discharging, which is the most information that will
-     * survive at that size. The decimals are in the notification below it.
+     * The bitmap is as wide as the text needs and exactly as tall as the
+     * glyphs, not square: a square canvas has to shrink "-1.6" to fit its
+     * width, which is why the first attempt came out half the height of the
+     * clock. The status bar scales the icon to its own height, so filling the
+     * bitmap vertically is what makes the digits match the clock beside them.
      */
     private fun wattIcon(watts: Double): Icon {
         // Below 10 W a decimal still fits and matters - the difference between
         // 2 W and 9 W is the difference between a dead charger and a slow one.
         val label = if (kotlin.math.abs(watts) < 9.95) String.format(Locale.US, "%.1f", watts)
                     else Math.round(watts).toInt().toString()
-        val size = 96
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
+
+        val height = 96f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textAlign = Paint.Align.CENTER
+            textAlign = Paint.Align.LEFT
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textSize = when (label.length) {
-                1 -> 86f
-                2 -> 72f
-                3 -> 54f
-                else -> 42f
-            }
+            textSize = height
         }
-        val metrics = paint.fontMetrics
-        canvas.drawText(label, size / 2f, size / 2f - (metrics.ascent + metrics.descent) / 2, paint)
+        // Scale so the digits themselves - not the font's line box, which
+        // carries room for accents and descenders - fill the height.
+        val bounds = android.graphics.Rect()
+        paint.getTextBounds("0", 0, 1, bounds)
+        paint.textSize = height * height / bounds.height()
+
+        paint.getTextBounds(label, 0, label.length, bounds)
+        val width = (bounds.width() + height * 0.18f).toInt().coerceAtLeast(1)
+
+        val bitmap = Bitmap.createBitmap(width, height.toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawText(
+            label,
+            (width - bounds.width()) / 2f - bounds.left,
+            height - bounds.bottom.toFloat(),
+            paint,
+        )
         return Icon.createWithBitmap(bitmap)
     }
 
-    private fun notification(title: String, text: String, icon: Icon? = null): Notification {
+    private fun notification(
+        title: String,
+        text: String,
+        icon: Icon? = null,
+        shortText: String = "",
+    ): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -149,6 +168,15 @@ class ChargeService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .apply {
+                // Android 16 and later can promote an ongoing notification to a
+                // status bar chip, which draws real text at the bar's own size -
+                // far more legible than a number squeezed into a 24dp icon box.
+                if (Build.VERSION.SDK_INT >= 36) {
+                    setRequestPromotedOngoing(true)
+                    setShortCriticalText(shortText)
+                }
+            }
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())
             .build()
     }

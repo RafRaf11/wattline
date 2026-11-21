@@ -160,15 +160,18 @@ without a notification the service cannot stay up.
 
 ## The status bar
 
-The notification's small icon is drawn at run time with the current wattage in
-it, so the figure is visible without pulling the shade down - `14` while
-charging, `-2.4` while running on battery.
+On Android 16 and later the notification is a **promoted ongoing** one, which
+the system renders as a status bar chip: a bolt and the live figure, `-1.3 W`,
+drawn at the bar's own text size next to the clock.
 
-The limit is pixels, not notifications: a status bar icon is about 24dp, where
-two characters are legible, three marginal and four not. So the icon shows one
-decimal below 10 W, where the difference between 2 W and 9 W matters, and whole
-watts above it. Voltage, current, level and temperature go in the notification
-text, which has room for all four.
+Below that, the fallback draws the number into the small icon itself. It is
+legible but half the height, because the system scales every status bar icon
+into a fixed box: a square canvas has to shrink "-1.6" to fit its width, so the
+bitmap is made only as wide as the text and exactly as tall as the glyphs. Even
+then it cannot match the clock - which is what the chip is for.
+
+Voltage, current, level and temperature go in the notification text, which has
+room for all four.
 
 Counting the other apps' notifications to decide how much to show would need a
 `NotificationListenerService` - an invasive permission for a cosmetic gain, and
