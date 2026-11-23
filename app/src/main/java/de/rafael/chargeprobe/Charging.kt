@@ -46,6 +46,7 @@ enum class ChargeMode(val label: String, val detail: String) {
     HV_9V("9 V high-voltage", "Samsung AFC"),
     PD("USB-PD", "fast - a fixed PD contract, no PPS"),
     PPS("USB-PD PPS", "super fast - direct charging"),
+    WIRELESS("Wireless", "Qi pad - no PD or AFC flags, about 8-11 W battery-side"),
     UNKNOWN("Unrecognised", "this value was not in the measured set");
 
     companion object {
@@ -55,6 +56,7 @@ enum class ChargeMode(val label: String, val detail: String) {
             6 -> HV_9V
             19 -> PD
             38 -> PPS
+            100 -> WIRELESS
             else -> UNKNOWN
         }
     }

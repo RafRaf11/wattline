@@ -85,6 +85,12 @@ data class Session(
                     p.optBoolean("hv", false),
                 ))
             }
+            // A session stored before its cable type was known: work it out
+            // again from the raw fields carried on every point.
+            if (s.mode == ChargeMode.UNKNOWN && s.points.isNotEmpty()) {
+                s.mode = s.points.map { ChargeMode.of(it.online, it.hvCharger) }
+                    .maxBy { it.ordinal }
+            }
             return s
         }
     }

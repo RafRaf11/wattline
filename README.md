@@ -67,6 +67,7 @@ read over `adb`. The label is what One UI itself showed at the time.
 | MacBook Air M2 USB-C port, PD without PPS | **19** | 1 | 1 | true | 5.0 W |
 | Apple 5 V 1 A charger (iPhone 5 era) | **3** | 1 | 0 | false | ~0 - 2.8 W |
 | Samsung 25 W with fast charging switched off | **19** | 1 | 0 → 1 | false → true | 2.6 W |
+| Wireless (Qi) pad, measured 23 Nov 2026 | **100** | 1 | 0 | false | ~8 W, peak 10.8 W |
 | nothing plugged in | **1** | 0 | 0 | false | -4.3 W |
 
 What each field is actually worth:

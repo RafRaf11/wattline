@@ -61,6 +61,7 @@ private fun colorFor(mode: ChargeMode): Color = when (mode) {
     ChargeMode.PPS -> Color(0xFF2E7D32)
     ChargeMode.PD, ChargeMode.HV_9V -> Color(0xFF1565C0)
     ChargeMode.SLOW_5V -> Color(0xFFEF6C00)
+    ChargeMode.WIRELESS -> Color(0xFF6A1B9A)
     ChargeMode.UNKNOWN -> MaterialTheme.colorScheme.tertiary
     ChargeMode.NONE -> MaterialTheme.colorScheme.outline
 }
