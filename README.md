@@ -1,4 +1,4 @@
-# ChargeProbe
+# Wattline (formerly ChargeProbe)
 
 What a Samsung Galaxy S23 (SM-S911B, One UI) will tell an ordinary app about
 charging — and what it will not.

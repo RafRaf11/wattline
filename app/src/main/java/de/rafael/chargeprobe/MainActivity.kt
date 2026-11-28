@@ -93,7 +93,7 @@ private fun App() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (showHistory) "Past charges" else "ChargeProbe") },
+                title = { Text(if (showHistory) "Past charges" else "Wattline") },
                 actions = {
                     TextButton(onClick = { showHistory = !showHistory }) {
                         Text(if (showHistory) "Live" else "History")
@@ -172,17 +172,17 @@ private fun LiveScreen(
         Spacer(Modifier.height(8.dp))
         FlowRowButtons {
             OutlinedButton(onClick = {
-                copy(context, "ChargeProbe", report(r))
+                copy(context, "Wattline", report(r))
             }) { Text("Copy readout") }
             OutlinedButton(onClick = {
                 val csv = store.asCsv()
                 if (csv.lines().size <= 2) toast(context, "No curve recorded yet")
-                else copy(context, "ChargeProbe CSV", csv)
+                else copy(context, "Wattline CSV", csv)
             }) { Text("Copy CSV") }
             OutlinedButton(onClick = {
                 // Everything at once, for pasting into a conversation: the live
                 // readout with every broadcast extra, then all stored curves.
-                copy(context, "ChargeProbe debug", report(r) + "\n" + store.asCsv())
+                copy(context, "Wattline debug", report(r) + "\n" + store.asCsv())
             }) { Text("Copy all") }
         }
 
