@@ -1,4 +1,34 @@
-# Wattline (formerly ChargeProbe)
+<p align="center">
+  <img src="docs/icon.svg" width="112" alt="Wattline icon: a teal charging curve with an amber bolt">
+</p>
+
+<h1 align="center">Wattline</h1>
+
+<p align="center">
+  <b>Watch your phone charge: live watts, the charger's contract, and a charging curve.</b><br>
+  An Android app, built on a Galaxy S23, about what charging data an ordinary app can and cannot read.
+</p>
+
+<p align="center">
+  <a href="https://github.com/RafRaf11/wattline/actions/workflows/ci.yml"><img src="https://github.com/RafRaf11/wattline/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white" alt="Android 9+">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose">
+</p>
+
+## What it shows
+
+- **Watts into the battery**, live, smoothed so radio bursts don't read as discharging.
+- **The charging mode**: USB-PD PPS, plain PD, Samsung AFC, 5 V or wireless, read from Samsung's
+  own fields in the battery broadcast. No root, no special permissions.
+- **A charging curve** of power against state of charge, the way EV curves are drawn, with past
+  charges kept for comparison.
+- **Screen-off measuring** through a foreground service, with the live figure as a status bar chip
+  on Android 16.
+
+The rest of this page is the research behind it: what the phone exposes, and what it hides.
+
+---
 
 What a Samsung Galaxy S23 (SM-S911B, One UI) will tell an ordinary app about
 charging — and what it will not.
@@ -181,8 +211,17 @@ unnecessary, since Android already drops overflow icons when the bar fills up.
 ## Build
 
 ```bash
-JAVA_HOME=~/tools/jdk17 ANDROID_HOME=~/tools/android-sdk ./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-No dependencies beyond the Android framework — no Compose, no AndroidX.
+Needs JDK 17+ and an Android SDK with platform 37 (set `ANDROID_HOME` or `sdk.dir` in
+`local.properties`). The only libraries are Jetpack Compose and `activity-compose`.
+
+The charging-mode mapping was measured on one Galaxy S23 (SM-S911B). Other Samsung models
+probably use the same `sec_battery` values, other brands will not have these fields at all.
+
+## License
+
+[GPL-3.0](LICENSE). You may use, change and share the code; versions you distribute must be
+GPL-3.0 as well.
