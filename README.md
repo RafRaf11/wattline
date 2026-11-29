@@ -16,6 +16,11 @@
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/live.png" width="300" alt="The live screen: watts into the battery, charge state, current, voltage and temperature">
+  <img src="docs/screenshots/history.png" width="300" alt="Past charges, each with its charger type and a power-over-charge curve">
+</p>
+
 ## What it shows
 
 - **Watts into the battery**, live, smoothed so radio bursts don't read as discharging.
