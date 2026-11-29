@@ -17,8 +17,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/live.png" width="300" alt="The live screen: watts into the battery, charge state, current, voltage and temperature">
-  <img src="docs/screenshots/history.png" width="300" alt="Past charges, each with its charger type and a power-over-charge curve">
+  <img src="docs/screenshots/charging.png" width="260" alt="Charging over USB-PD PPS: watts into the battery, the charger contract, current, voltage and temperature">
+  <img src="docs/screenshots/live.png" width="260" alt="The live screen: watts into the battery, charge state, current, voltage and temperature">
+  <img src="docs/screenshots/history.png" width="260" alt="Past charges, each with its charger type and a power-over-charge curve">
 </p>
 
 ## What it shows
