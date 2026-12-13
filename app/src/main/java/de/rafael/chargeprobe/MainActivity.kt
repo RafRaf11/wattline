@@ -1,5 +1,6 @@
 package de.rafael.chargeprobe
 
+import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -33,14 +34,52 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        themeMode = getSharedPreferences("ui", Context.MODE_PRIVATE)
+            .getInt("theme", UiModeManager.MODE_NIGHT_AUTO)
         setContent { ChargeProbeTheme { App() } }
+    }
+}
+
+/** Light / dark / like the phone, kept in prefs "ui"/"theme". From Android 12 the platform keeps it
+ *  too (setApplicationNightMode), so the system bars follow and the activity restarts in it. */
+private var themeMode by mutableIntStateOf(UiModeManager.MODE_NIGHT_AUTO)
+
+private fun setTheme(context: Context, mode: Int) {
+    themeMode = mode
+    context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putInt("theme", mode).apply()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        context.getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
+}
+
+@Composable
+private fun ThemeMenu() {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) { Text("◐") }
+        DropdownMenu(open, { open = false }) {
+            listOf(
+                UiModeManager.MODE_NIGHT_AUTO to "Like the phone",
+                UiModeManager.MODE_NIGHT_NO to "Light",
+                UiModeManager.MODE_NIGHT_YES to "Dark",
+            ).forEach { (mode, label) ->
+                DropdownMenuItem(
+                    text = { Text((if (mode == themeMode) "✓ " else "    ") + label) },
+                    onClick = { open = false; setTheme(context, mode) },
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun ChargeProbeTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = when (themeMode) {
+        UiModeManager.MODE_NIGHT_YES -> true
+        UiModeManager.MODE_NIGHT_NO -> false
+        else -> isSystemInDarkTheme()
+    }
     val scheme = when {
         // The phone's own wallpaper colours, where the platform offers them.
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
@@ -48,7 +87,7 @@ private fun ChargeProbeTheme(content: @Composable () -> Unit) {
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    CompactScale { MaterialTheme(colorScheme = scheme, typography = compactTypography(), content = content) }
 }
 
 @Composable
@@ -95,6 +134,7 @@ private fun App() {
             TopAppBar(
                 title = { Text(if (showHistory) "Past charges" else "Wattline") },
                 actions = {
+                    ThemeMenu()
                     TextButton(onClick = { showHistory = !showHistory }) {
                         Text(if (showHistory) "Live" else "History")
                     }
