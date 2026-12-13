@@ -87,7 +87,7 @@ private fun ChargeProbeTheme(content: @Composable () -> Unit) {
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    CompactScale { MaterialTheme(colorScheme = scheme, typography = compactTypography(), content = content) }
 }
 
 @Composable

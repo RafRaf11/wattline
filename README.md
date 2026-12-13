@@ -32,6 +32,7 @@
 - **Screen-off measuring** through a foreground service, with the live figure as a status bar chip
   on Android 16.
 - **Light or dark** like the phone, or fixed with the ◐ menu in the top bar.
+- **Compact** text and spacing, the same as the other apps (`Compact.kt`).
 
 The rest of this page is the research behind it: what the phone exposes, and what it hides.
 
