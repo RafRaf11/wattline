@@ -172,8 +172,9 @@ private fun LiveScreen(
     // full-height curve right. Tall tablet: one column with a much taller curve.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
+        val tablet = maxWidth >= 600.dp
         val chartH = when {
-            wide -> (maxHeight - 140.dp).coerceAtLeast(170.dp)
+            wide -> (maxHeight * 0.55f).coerceAtLeast(170.dp)
             maxWidth >= 600.dp -> (maxHeight * 0.4f).coerceAtLeast(170.dp)
             else -> 170.dp
         }
@@ -238,14 +239,96 @@ private fun LiveScreen(
                 Column(
                     Modifier.weight(0.38f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                ) { figures(); tools() }
-                Column(Modifier.weight(0.62f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) { curve() }
+                ) { figures(); Spacer(Modifier.height(12.dp)); BatteryCard(r); tools() }
+                Column(
+                    Modifier.weight(0.62f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) { curve(); Spacer(Modifier.height(12.dp)); RecentCharges(store, tick, 4) }
             }
         } else {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-            ) { figures(); curve(); tools() }
+            ) {
+                figures()
+                if (tablet) { Spacer(Modifier.height(12.dp)); BatteryCard(r) }
+                curve()
+                if (tablet) { Spacer(Modifier.height(12.dp)); RecentCharges(store, tick, 3) }
+                tools()
+            }
+        }
+    }
+}
+
+/** Tablets: what the battery itself says - time to full or empty, capacity, health. */
+@Composable
+private fun BatteryCard(r: Reading) {
+    val context = LocalContext.current
+    val bm = remember { context.getSystemService(android.os.BatteryManager::class.java) }
+    val sticky = remember(r.at / 10_000) {
+        context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+    }
+    val counter = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: 0 // µAh
+    val nowMah = counter / 1000.0
+    val fullMah = if (r.level > 0 && counter > 0) nowMah * 100 / r.level else 0.0
+    val ma = r.amps * 1000
+    val eta = when {
+        fullMah <= 0 || kotlin.math.abs(ma) < 30 -> "–"
+        ma > 0 -> "full in " + hm((fullMah - nowMah) / ma)
+        else -> "empty in " + hm(nowMah / -ma)
+    }
+    val health = when (sticky?.getIntExtra(android.os.BatteryManager.EXTRA_HEALTH, 0)) {
+        2 -> "good"; 3 -> "overheat"; 4 -> "dead"; 5 -> "over voltage"; 7 -> "cold"; else -> "unknown"
+    }
+    val cycles = sticky?.getIntExtra("android.os.extra.CYCLE_COUNT", -1)?.takeIf { it >= 0 }
+        ?: r.extras.firstOrNull { it.first.contains("cycle", true) }?.second
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Battery", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Stat(eta, "at this rate")
+                Stat(if (fullMah > 0) String.format(Locale.US, "%.0f mAh", nowMah) else "–", "in the battery")
+                Stat(if (fullMah > 0) String.format(Locale.US, "%.0f mAh", fullMah) else "–", "full (est.)")
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Stat(health, "health")
+                Stat(sticky?.getStringExtra(android.os.BatteryManager.EXTRA_TECHNOLOGY) ?: "–", "type")
+                Stat(cycles?.toString() ?: "–", "cycles")
+            }
+        }
+    }
+}
+
+private fun hm(hours: Double): String {
+    val m = (hours * 60).toLong().coerceAtLeast(0)
+    return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+}
+
+/** Tablets: the last few charges in one line each, under the live curve. */
+@Composable
+private fun RecentCharges(store: ChargeStore, tick: Int, count: Int) {
+    val sessions = remember(tick / 10) { store.history().take(count) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Recent charges", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            if (sessions.isEmpty()) Text(
+                "None yet: a charge is kept once it has run for a minute.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            sessions.forEach { s ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(ChargeStore.clock(s.startedAt), Modifier.weight(1.2f), style = MaterialTheme.typography.bodyMedium)
+                    Text(s.mode.label, Modifier.weight(1f), color = colorFor(s.mode), style = MaterialTheme.typography.labelLarge)
+                    Text("${s.startLevel}% → ${s.endLevel}%", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text("${s.minutes} min", Modifier.weight(0.7f), style = MaterialTheme.typography.bodyMedium)
+                    Text(String.format(Locale.US, "peak %.1f W", s.peakWatts), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
