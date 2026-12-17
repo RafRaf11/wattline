@@ -102,10 +102,9 @@ class ChargeService : Service() {
         // Where the chip is available it prints the figure at the status bar's
         // own text size, so the icon goes back to being a symbol: the number
         // drawn into a 24dp box would only repeat it, smaller.
-        // Like on the S23 everywhere: the bolt/battery symbol, not digits in the icon
-        // (owner's wish, 2026-12-17). Before Android 16 there is no chip, so the
-        // watts lead the title instead.
-        val icon: Icon? = null
+        // Android 16+ shows the watts in a status bar chip (as on the S23); older
+        // versions (the Tab S6) get the number drawn as the status bar icon instead.
+        val icon = if (Build.VERSION.SDK_INT >= 36) null else wattIcon(r.watts)
         // The bolt means power is coming in. On battery it would be a small
         // lie in the corner of the screen, so it becomes a plain battery.
         val symbol = if (r.mode == ChargeMode.NONE) R.drawable.ic_battery else R.drawable.ic_bolt
