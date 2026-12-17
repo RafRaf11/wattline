@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -22,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +36,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Phones stay upright; tablets (600 dp and wider) turn with the device.
+        if (resources.configuration.smallestScreenWidthDp < 600)
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         themeMode = getSharedPreferences("ui", Context.MODE_PRIVATE)
             .getInt("theme", UiModeManager.MODE_NIGHT_AUTO)
         setContent { ChargeProbeTheme { App() } }
@@ -163,75 +168,85 @@ private fun LiveScreen(
     val colour = colorFor(r.mode)
     var showRaw by remember { mutableStateOf(false) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(8.dp))
-        WattRing(watts = r.watts, colour = colour, settling = r.settling)
-
-        Spacer(Modifier.height(12.dp))
-        ModeChip(r, colour)
-
-        Spacer(Modifier.height(16.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            Stat("${r.level} %", "battery")
-            Stat(String.format(Locale.US, "%+.0f mA", r.amps * 1000), "current")
-            Stat(String.format(Locale.US, "%.2f V", r.volts), "voltage")
-            Stat(String.format(Locale.US, "%.1f °C", r.tempC), "temp")
+    // Tablet rule: use the whole screen. Wide (landscape tablet): figures left, a
+    // full-height curve right. Tall tablet: one column with a much taller curve.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 840.dp
+        val chartH = when {
+            wide -> (maxHeight - 140.dp).coerceAtLeast(170.dp)
+            maxWidth >= 600.dp -> (maxHeight * 0.4f).coerceAtLeast(170.dp)
+            else -> 170.dp
         }
-
-        Spacer(Modifier.height(20.dp))
-        AxisToggle(socAxis, onAxisChange)
-        Spacer(Modifier.height(8.dp))
-        key(tick) {
-            val live = store.live.toList()
-            if (socAxis) SocChart(points = live, lineColor = colour)
-            else WattChart(points = live, lineColor = colour)
+        val figures: @Composable ColumnScope.() -> Unit = {
+            Spacer(Modifier.height(8.dp))
+            WattRing(watts = r.watts, colour = colour, settling = r.settling)
+            Spacer(Modifier.height(12.dp))
+            ModeChip(r, colour)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Stat("${r.level} %", "battery")
+                Stat(String.format(Locale.US, "%+.0f mA", r.amps * 1000), "current")
+                Stat(String.format(Locale.US, "%.2f V", r.volts), "voltage")
+                Stat(String.format(Locale.US, "%.1f °C", r.tempC), "temp")
+            }
         }
-
-        Spacer(Modifier.height(8.dp))
-        store.current?.let { s ->
-            Text(
-                "This charge: ${s.minutes} min, ${s.startLevel}% → ${s.endLevel}%, " +
-                    String.format(Locale.US, "peak %.1f W, avg %.1f W", s.peakWatts, s.averageWatts()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        val curve: @Composable ColumnScope.() -> Unit = {
+            Spacer(Modifier.height(20.dp))
+            AxisToggle(socAxis, onAxisChange)
+            Spacer(Modifier.height(8.dp))
+            key(tick) {
+                val live = store.live.toList()
+                if (socAxis) SocChart(points = live, lineColor = colour, height = chartH)
+                else WattChart(points = live, lineColor = colour, height = chartH)
+            }
+            Spacer(Modifier.height(8.dp))
+            store.current?.let { s ->
+                Text(
+                    "This charge: ${s.minutes} min, ${s.startLevel}% → ${s.endLevel}%, " +
+                        String.format(Locale.US, "peak %.1f W, avg %.1f W", s.peakWatts, s.averageWatts()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-
-        Spacer(Modifier.height(12.dp))
-        BackgroundSwitch()
-
-        Spacer(Modifier.height(8.dp))
-        FlowRowButtons {
-            OutlinedButton(onClick = {
-                copy(context, "Wattline", report(r))
-            }) { Text("Copy readout") }
-            OutlinedButton(onClick = {
-                val csv = store.asCsv()
-                if (csv.lines().size <= 2) toast(context, "No curve recorded yet")
-                else copy(context, "Wattline CSV", csv)
-            }) { Text("Copy CSV") }
-            OutlinedButton(onClick = {
-                // Everything at once, for pasting into a conversation: the live
-                // readout with every broadcast extra, then all stored curves.
-                copy(context, "Wattline debug", report(r) + "\n" + store.asCsv())
-            }) { Text("Copy all") }
+        val tools: @Composable ColumnScope.() -> Unit = {
+            Spacer(Modifier.height(12.dp))
+            BackgroundSwitch()
+            Spacer(Modifier.height(8.dp))
+            FlowRowButtons {
+                OutlinedButton(onClick = { copy(context, "Wattline", report(r)) }) { Text("Copy readout") }
+                OutlinedButton(onClick = {
+                    val csv = store.asCsv()
+                    if (csv.lines().size <= 2) toast(context, "No curve recorded yet")
+                    else copy(context, "Wattline CSV", csv)
+                }) { Text("Copy CSV") }
+                OutlinedButton(onClick = {
+                    // Everything at once, for pasting into a conversation: the live
+                    // readout with every broadcast extra, then all stored curves.
+                    copy(context, "Wattline debug", report(r) + "\n" + store.asCsv())
+                }) { Text("Copy all") }
+            }
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { showRaw = !showRaw }) {
+                Text(if (showRaw) "Hide raw fields" else "Raw fields")
+            }
+            if (showRaw) RawFields(r)
+            Spacer(Modifier.height(24.dp))
         }
-
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = { showRaw = !showRaw }) {
-            Text(if (showRaw) "Hide raw fields" else "Raw fields")
+        if (wide) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(
+                    Modifier.weight(0.38f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) { figures(); tools() }
+                Column(Modifier.weight(0.62f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) { curve() }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { figures(); curve(); tools() }
         }
-        if (showRaw) RawFields(r)
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -457,9 +472,12 @@ private fun HistoryScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        sessions.forEach { s ->
+        // Tablets: several cards side by side so the screen is used.
+        val cols = (LocalConfiguration.current.screenWidthDp / 420).coerceIn(1, 3)
+        sessions.chunked(cols).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          row.forEach { s ->
             val colour = colorFor(s.mode)
-            Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Card(Modifier.weight(1f).padding(bottom = 12.dp)) {
                 Column(Modifier.padding(14.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -484,7 +502,9 @@ private fun HistoryScreen(
                     else WattChart(points = s.points, lineColor = colour)
                 }
             }
-        }
+          }
+          repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+        } }
     }
 }
 
