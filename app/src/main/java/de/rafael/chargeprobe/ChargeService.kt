@@ -104,7 +104,16 @@ class ChargeService : Service() {
         // drawn into a 24dp box would only repeat it, smaller.
         // Android 16+ shows the watts in a status bar chip (as on the S23); older
         // versions (the Tab S6) get the number drawn as the status bar icon instead.
-        val icon = if (Build.VERSION.SDK_INT >= 36) null else wattIcon(r.watts)
+        // Only when the system really grants the chip (One UI ports and the S23 don't, even
+        // with the permission) does the icon go back to a symbol; otherwise draw the watts.
+        // One UI (S23, Tab S6 port) promotes the notification to a live card but never draws
+        // the status bar chip, so on Samsung the watts are always the icon. Elsewhere only a
+        // really promoted notification (one with a chip) goes back to the symbol.
+        val chip = Build.VERSION.SDK_INT >= 36 && !Build.MANUFACTURER.equals("samsung", true) &&
+            manager().activeNotifications.any {
+                it.id == NOTIFICATION_ID && it.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0
+            }
+        val icon = if (chip) null else wattIcon(r.watts)
         // The bolt means power is coming in. On battery it would be a small
         // lie in the corner of the screen, so it becomes a plain battery.
         val symbol = if (r.mode == ChargeMode.NONE) R.drawable.ic_battery else R.drawable.ic_bolt
