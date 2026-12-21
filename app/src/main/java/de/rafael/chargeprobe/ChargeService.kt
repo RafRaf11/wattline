@@ -102,7 +102,20 @@ class ChargeService : Service() {
         // Where the chip is available it prints the figure at the status bar's
         // own text size, so the icon goes back to being a symbol: the number
         // drawn into a 24dp box would only repeat it, smaller.
-        val icon = if (Build.VERSION.SDK_INT >= 36) null else wattIcon(r.watts)
+        // Android 16+ shows the watts in a status bar chip (as on the S23); older
+        // versions (the Tab S6) get the number drawn as the status bar icon instead.
+        // Only when the system really grants the chip (One UI ports and the S23 don't, even
+        // with the permission) does the icon go back to a symbol; otherwise draw the watts.
+        // One UI (S23, Tab S6 port) promotes the notification to a live card but never draws
+        // the status bar chip, so on Samsung the watts are always the icon. Elsewhere only a
+        // really promoted notification (one with a chip) goes back to the symbol.
+        // One UI 9 (S23) draws its own chip with the watts, so keep the plain symbol there.
+        val chip = Build.VERSION.SDK_INT >= 36 && (oneUi() >= 90000 ||
+            !Build.MANUFACTURER.equals("samsung", true) &&
+            manager().activeNotifications.any {
+                it.id == NOTIFICATION_ID && it.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0
+            })
+        val icon = if (chip) null else wattIcon(r.watts)
         // The bolt means power is coming in. On battery it would be a small
         // lie in the corner of the screen, so it becomes a plain battery.
         val symbol = if (r.mode == ChargeMode.NONE) R.drawable.ic_battery else R.drawable.ic_bolt
@@ -170,6 +183,10 @@ class ChargeService : Service() {
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)
+            .setColor(0xFF4FD1C5.toInt())
+            .setShowWhen(false)
+            // One UI lists an app under Live notifications only if its content may show on the lock screen.
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .apply {
@@ -190,7 +207,10 @@ class ChargeService : Service() {
     private fun createChannel() {
         val channel = NotificationChannel(
             CHANNEL, "Charge measurement", NotificationManager.IMPORTANCE_LOW,
-        ).apply { description = "The ongoing readout while a charge is measured." }
+        ).apply {
+            description = "The ongoing readout while a charge is measured."
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
         manager().createNotificationChannel(channel)
     }
 
@@ -209,4 +229,10 @@ class ChargeService : Service() {
             )
         }
     }
+
+    /** One UI version as 90000 = 9.0, 0 if not Samsung. */
+    private fun oneUi(): Int = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            .invoke(null, "ro.build.version.oneui") as String
+    }.getOrNull()?.toIntOrNull() ?: 0
 }

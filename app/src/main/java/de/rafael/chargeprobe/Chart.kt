@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.ceil
@@ -33,11 +34,12 @@ fun WattChart(
     points: List<Point>,
     lineColor: Color,
     modifier: Modifier = Modifier,
+    height: Dp = 170.dp,
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurfaceVariant
     val tempColor = MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
 
-    Box(modifier.fillMaxWidth().height(170.dp)) {
+    Box(modifier.fillMaxWidth().height(height)) {
         if (points.size < 2) {
             Text(
                 "Waiting for a charge to start…",
@@ -52,7 +54,7 @@ fun WattChart(
         val minTemp = 20.0
         val maxTemp = max(45.0, points.maxOf { it.tempC })
 
-        Canvas(Modifier.fillMaxWidth().height(170.dp).padding(top = 18.dp, bottom = 18.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(height).padding(top = 18.dp, bottom = 18.dp)) {
             val w = size.width
             val h = size.height
             fun x(i: Int) = w * i / (points.size - 1).toFloat()
@@ -124,6 +126,7 @@ fun SocChart(
     points: List<Point>,
     lineColor: Color,
     modifier: Modifier = Modifier,
+    height: Dp = 170.dp,
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -136,7 +139,7 @@ fun SocChart(
             level to sorted[sorted.size / 2]
         }
 
-    Box(modifier.fillMaxWidth().height(170.dp)) {
+    Box(modifier.fillMaxWidth().height(height)) {
         if (byLevel.size < 2) {
             Text(
                 "Needs at least two percent of charge to draw a curve.",
@@ -152,7 +155,7 @@ fun SocChart(
         val lastLevel = byLevel.last().first
         val span = max(1, lastLevel - firstLevel)
 
-        Canvas(Modifier.fillMaxWidth().height(170.dp).padding(top = 18.dp, bottom = 18.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(height).padding(top = 18.dp, bottom = 18.dp)) {
             val w = size.width
             val h = size.height
 
