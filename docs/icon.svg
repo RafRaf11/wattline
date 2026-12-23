@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="128" height="128"><defs><linearGradient id="g" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1B3358"/><stop offset="1" stop-color="#0B1626"/></linearGradient><clipPath id="c"><rect width="108" height="108" rx="26"/></clipPath></defs><g clip-path="url(#c)"><rect width="108" height="108" fill="url(#g)"/>
-<linearGradient id="f" x1="0" y1="48" x2="0" y2="72" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4FD1C5" stop-opacity=".5"/><stop offset="1" stop-color="#4FD1C5" stop-opacity=".06"/></linearGradient>
-<path d="M30,72L30,64C32,52 35,48 40,48L58,48C66,48 70,60 78,63L78,72Z" fill="url(#f)"/>
-<path d="M30,64C32,52 35,48 40,48L58,48C66,48 70,60 78,63" fill="none" stroke="#4FD1C5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M51.8,71.8L51.8,56.4L43,56.4L56.2,32.2L56.2,47.6L65,47.6Z" fill="#FFC542" stroke="#0B1626" stroke-width="2" stroke-linejoin="round"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+<!-- Nightline v2: charging curve · bolt; same art as the Android launcher icon -->
+<defs><linearGradient id="bg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1B3358"/><stop offset="1" stop-color="#0B1626"/></linearGradient></defs>
+<rect x="18" y="18" width="72" height="72" rx="16" fill="url(#bg)"/>
+<linearGradient id="f" x1="0" y1="60.0" x2="0" y2="76" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4FD1C5" stop-opacity=".5"/><stop offset="1" stop-color="#4FD1C5" stop-opacity=".06"/></linearGradient><path d="M30,74 C32,62 35,60 40,60 L58,60 C66,60 70,68 78,70 L78,76 L30,76 Z" fill="url(#f)"/><path d="M30,74 C32,62 35,60 40,60 L58,60 C66,60 70,68 78,70" fill="none" stroke="#4FD1C5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M59,28 L44,44 L53,44 L49,56 L64,38 L55,38 Z" fill="#0B1626" stroke="#0B1626" stroke-width="4" stroke-linejoin="round"/><path d="M59,28 L44,44 L53,44 L49,56 L64,38 L55,38 Z" fill="#FFC542"/>
+</svg>
