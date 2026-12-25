@@ -11,8 +11,8 @@ android {
         applicationId = "de.rafael.chargeprobe"
         minSdk = 28
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.9"
+        versionCode = 10
+        versionName = "0.10"
     }
 
     buildFeatures { compose = true }
