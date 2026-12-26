@@ -100,7 +100,7 @@ private fun Even(content: @Composable () -> Unit) {
 /** The top of every main screen: the name, what else there is, and the settings at the very right. */
 @Composable
 fun AppBar(title: String, settings: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) = Even {
-    Row(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.background(MaterialTheme.colorScheme.background).then(modifier).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, MaterialTheme.colorScheme.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         actions()
         IconButton(settings) { Icon(painterResource(R.drawable.ic_settings), tr("Settings", "Einstellungen"), tint = MaterialTheme.colorScheme.onBackground) }
@@ -114,7 +114,7 @@ fun AppBar(title: String, settings: () -> Unit, modifier: Modifier = Modifier, a
 fun SettingsPage(name: String, close: () -> Unit, modifier: Modifier = Modifier, onLanguage: () -> Unit = {}, groups: @Composable ColumnScope.() -> Unit = {}) = Even {
     val context = LocalContext.current
     BackHandler(onBack = close)
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Column(Modifier.background(MaterialTheme.colorScheme.background).then(modifier).fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(close) { Icon(painterResource(R.drawable.ic_back), tr("Back", "Zurück"), tint = MaterialTheme.colorScheme.onBackground) }
             Text(tr("Settings", "Einstellungen"), Modifier.semantics { heading() }, MaterialTheme.colorScheme.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -128,7 +128,7 @@ fun SettingsPage(name: String, close: () -> Unit, modifier: Modifier = Modifier,
             val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             Text("$name $version", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 32.dp), MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
-    }
+    } }
 }
 
 @Composable
@@ -143,14 +143,19 @@ fun <T> Choice(title: String, options: List<Pair<T, String>>, current: T, text: 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp)
         if (text != null) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp).height(IntrinsicSize.Min).selectableGroup()) {
-            for ((value, label) in options) {
-                val on = value == current
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .selectable(on, role = Role.RadioButton) { choose(value) }.padding(horizontal = 4.dp, vertical = 6.dp),
-                    Alignment.Center,
-                ) { Text(label, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center) }
+        // More than five go in two rows.
+        val across = if (options.size <= 5) options.size else (options.size + 1) / 2
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp).selectableGroup()) {
+            for (line in options.chunked(across)) Row(Modifier.height(IntrinsicSize.Min)) {
+                for ((value, label) in line) {
+                    val on = value == current
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .selectable(on, role = Role.RadioButton) { choose(value) }.padding(horizontal = 4.dp, vertical = 6.dp),
+                        Alignment.Center,
+                    ) { Text(label, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center) }
+                }
+                repeat(across - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
