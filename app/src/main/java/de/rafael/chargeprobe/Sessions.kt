@@ -183,6 +183,6 @@ class ChargeStore(context: Context) {
         fun stamp(t: Long): String =
             SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(t))
         fun clock(t: Long): String =
-            SimpleDateFormat("EEE HH:mm", Locale.getDefault()).format(Date(t))
+            SimpleDateFormat("EEE HH:mm", Lang.locale).format(Date(t))
     }
 }

@@ -42,7 +42,7 @@ fun WattChart(
     Box(modifier.fillMaxWidth().height(height)) {
         if (points.size < 2) {
             Text(
-                "Waiting for a charge to start…",
+                tr("Waiting for a charge to start…", "Warte auf einen Ladevorgang …"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = onSurface,
                 modifier = Modifier.align(Alignment.Center),
@@ -107,7 +107,7 @@ fun WattChart(
 
 private fun spanOf(points: List<Point>): String {
     val minutes = (points.last().t - points.first().t) / 60_000
-    return if (minutes < 1) "last minute" else "last $minutes min"
+    return if (minutes < 1) tr("last minute", "letzte Minute") else tr("last $minutes min", "letzte $minutes min")
 }
 
 /**
@@ -142,7 +142,7 @@ fun SocChart(
     Box(modifier.fillMaxWidth().height(height)) {
         if (byLevel.size < 2) {
             Text(
-                "Needs at least two percent of charge to draw a curve.",
+                tr("Needs at least two percent of charge to draw a curve.", "Die Kurve beginnt nach zwei Prozent Ladung."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = onSurface,
                 modifier = Modifier.align(Alignment.Center),

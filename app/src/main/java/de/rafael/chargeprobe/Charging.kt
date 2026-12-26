@@ -40,14 +40,17 @@ data class Reading(
  * Unknown values are reported as unknown rather than guessed - the enum is not
  * documented and shifts between kernels, so another phone may well differ.
  */
-enum class ChargeMode(val label: String, val detail: String) {
-    NONE("Not charging", "nothing drawing power"),
-    SLOW_5V("5 V", "slow - a plain supply, no negotiation"),
-    HV_9V("9 V high-voltage", "Samsung AFC"),
-    PD("USB-PD", "fast - a fixed PD contract, no PPS"),
-    PPS("USB-PD PPS", "super fast - direct charging"),
-    WIRELESS("Wireless", "Qi pad - no PD or AFC flags, about 8-11 W battery-side"),
-    UNKNOWN("Unrecognised", "this value was not in the measured set");
+enum class ChargeMode(private val en: String, private val de: String, private val enDetail: String, private val deDetail: String) {
+    NONE("Not charging", "Lädt nicht", "nothing drawing power", "es fließt kein Strom"),
+    SLOW_5V("5 V", "5 V", "slow - a plain supply, no negotiation", "langsam: einfaches Netzteil, ohne Absprache"),
+    HV_9V("9 V high-voltage", "9 V", "Samsung AFC", "Samsung AFC"),
+    PD("USB-PD", "USB-PD", "fast - a fixed PD contract, no PPS", "schnell: feste PD-Stufe, kein PPS"),
+    PPS("USB-PD PPS", "USB-PD PPS", "super fast - direct charging", "superschnell: direktes Laden"),
+    WIRELESS("Wireless", "Kabellos", "Qi pad - no PD or AFC flags, about 8-11 W battery-side", "Qi-Pad: ohne PD oder AFC, etwa 8–11 W am Akku"),
+    UNKNOWN("Unrecognised", "Unbekannt", "this value was not in the measured set", "dieser Wert war nicht unter den gemessenen");
+
+    val label: String get() = tr(en, de)
+    val detail: String get() = tr(enDetail, deDetail)
 
     companion object {
         fun of(online: Int, hv: Boolean): ChargeMode = when (online) {

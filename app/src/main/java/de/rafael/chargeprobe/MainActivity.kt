@@ -56,24 +56,30 @@ private fun setTheme(context: Context, mode: Int) {
         context.getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemeMenu() {
+private fun SettingsScreen() {
     val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) { Text("◐") }
-        DropdownMenu(open, { open = false }) {
-            listOf(
-                UiModeManager.MODE_NIGHT_AUTO to "Like the phone",
-                UiModeManager.MODE_NIGHT_NO to "Light",
-                UiModeManager.MODE_NIGHT_YES to "Dark",
-            ).forEach { (mode, label) ->
-                DropdownMenuItem(
-                    text = { Text((if (mode == themeMode) "✓ " else "    ") + label) },
-                    onClick = { open = false; setTheme(context, mode) },
-                )
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp).widthIn(max = 640.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(tr("Language", "Sprache"), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("" to tr("Like the phone", "Wie das Handy"), "de" to "Deutsch", "en" to "English").forEach { (tag, label) ->
+                FilterChip(Lang.choice == tag, { Lang.choose(context, tag); ChargeService.renameChannel(context) }, { Text(label) })
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Appearance", "Darstellung"), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(UiModeManager.MODE_NIGHT_AUTO to tr("Like the phone", "Wie das Handy"), UiModeManager.MODE_NIGHT_NO to tr("Light", "Hell"), UiModeManager.MODE_NIGHT_YES to tr("Dark", "Dunkel")).forEach { (mode, label) ->
+                FilterChip(themeMode == mode, { setTheme(context, mode) }, { Text(label) })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Measuring", "Messung"), style = MaterialTheme.typography.titleMedium)
+        BackgroundSwitch()
     }
 }
 
@@ -84,6 +90,12 @@ private fun ChargeProbeTheme(content: @Composable () -> Unit) {
         UiModeManager.MODE_NIGHT_YES -> true
         UiModeManager.MODE_NIGHT_NO -> false
         else -> isSystemInDarkTheme()
+    }
+    val view = androidx.compose.ui.platform.LocalView.current
+    SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+        }
     }
     val scheme = when {
         // The phone's own wallpaper colours, where the platform offers them.
@@ -119,6 +131,9 @@ private fun App() {
     val reading = Probe.reading
 
     var showHistory by remember { mutableStateOf(false) }
+    // Saved, because a change of light and dark starts the screen anew.
+    var settings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(settings || showHistory) { if (settings) settings = false else showHistory = false }
     // Against state of charge by default: it is the axis that makes a taper
     // comparable between two chargers, which is the whole point of the curve.
     var socAxis by remember { mutableStateOf(true) }
@@ -137,18 +152,22 @@ private fun App() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (showHistory) "Past charges" else "Wattline") },
+                title = { Text(if (settings) tr("Settings", "Einstellungen") else if (showHistory) tr("Past charges", "Frühere Ladevorgänge") else "Wattline") },
                 actions = {
-                    ThemeMenu()
-                    TextButton(onClick = { showHistory = !showHistory }) {
-                        Text(if (showHistory) "Live" else "History")
+                    if (settings) TextButton({ settings = false }) { Text(tr("Done", "Fertig")) }
+                    else {
+                        TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) tr("Live", "Live") else tr("History", "Verlauf")) }
+                        IconButton({ settings = true }) {
+                            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_settings), tr("Settings", "Einstellungen"))
+                        }
                     }
                 },
             )
         }
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            if (showHistory) HistoryScreen(store, tick, socAxis) { socAxis = it }
+            if (settings) SettingsScreen()
+            else if (showHistory) HistoryScreen(store, tick, socAxis) { socAxis = it }
             else reading?.let { LiveScreen(it, store, tick, socAxis) { socAxis = it } }
         }
     }
@@ -185,10 +204,10 @@ private fun LiveScreen(
             ModeChip(r, colour)
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Stat("${r.level} %", "battery")
-                Stat(String.format(Locale.US, "%+.0f mA", r.amps * 1000), "current")
-                Stat(String.format(Locale.US, "%.2f V", r.volts), "voltage")
-                Stat(String.format(Locale.US, "%.1f °C", r.tempC), "temp")
+                Stat("${r.level} %", tr("battery", "Akku"))
+                Stat(String.format(Lang.locale, "%+.0f mA", r.amps * 1000), tr("current", "Strom"))
+                Stat(String.format(Lang.locale, "%.2f V", r.volts), tr("voltage", "Spannung"))
+                Stat(String.format(Lang.locale, "%.1f °C", r.tempC), tr("temp", "Temperatur"))
             }
         }
         val curve: @Composable ColumnScope.() -> Unit = {
@@ -203,8 +222,8 @@ private fun LiveScreen(
             Spacer(Modifier.height(8.dp))
             store.current?.let { s ->
                 Text(
-                    "This charge: ${s.minutes} min, ${s.startLevel}% → ${s.endLevel}%, " +
-                        String.format(Locale.US, "peak %.1f W, avg %.1f W", s.peakWatts, s.averageWatts()),
+                    tr("This charge", "Dieser Ladevorgang") + ": ${s.minutes} min, ${s.startLevel}% → ${s.endLevel}%, " +
+                        String.format(Lang.locale, tr("peak %.1f W, avg %.1f W", "Spitze %.1f W, Mittel %.1f W"), s.peakWatts, s.averageWatts()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -215,21 +234,21 @@ private fun LiveScreen(
             BackgroundSwitch()
             Spacer(Modifier.height(8.dp))
             FlowRowButtons {
-                OutlinedButton(onClick = { copy(context, "Wattline", report(r)) }) { Text("Copy readout") }
+                OutlinedButton(onClick = { copy(context, "Wattline", report(r)) }) { Text(tr("Copy readout", "Werte kopieren")) }
                 OutlinedButton(onClick = {
                     val csv = store.asCsv()
-                    if (csv.lines().size <= 2) toast(context, "No curve recorded yet")
+                    if (csv.lines().size <= 2) toast(context, tr("No curve recorded yet", "Noch keine Kurve aufgezeichnet"))
                     else copy(context, "Wattline CSV", csv)
-                }) { Text("Copy CSV") }
+                }) { Text(tr("Copy CSV", "CSV kopieren")) }
                 OutlinedButton(onClick = {
                     // Everything at once, for pasting into a conversation: the live
                     // readout with every broadcast extra, then all stored curves.
                     copy(context, "Wattline debug", report(r) + "\n" + store.asCsv())
-                }) { Text("Copy all") }
+                }) { Text(tr("Copy all", "Alles kopieren")) }
             }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { showRaw = !showRaw }) {
-                Text(if (showRaw) "Hide raw fields" else "Raw fields")
+                Text(if (showRaw) tr("Hide raw fields", "Rohwerte ausblenden") else tr("Raw fields", "Rohwerte"))
             }
             if (showRaw) RawFields(r)
             Spacer(Modifier.height(24.dp))
@@ -274,28 +293,28 @@ private fun BatteryCard(r: Reading) {
     val ma = r.amps * 1000
     val eta = when {
         fullMah <= 0 || kotlin.math.abs(ma) < 30 -> "–"
-        ma > 0 -> "full in " + hm((fullMah - nowMah) / ma)
-        else -> "empty in " + hm(nowMah / -ma)
+        ma > 0 -> tr("full in ", "voll in ") + hm((fullMah - nowMah) / ma)
+        else -> tr("empty in ", "leer in ") + hm(nowMah / -ma)
     }
     val health = when (sticky?.getIntExtra(android.os.BatteryManager.EXTRA_HEALTH, 0)) {
-        2 -> "good"; 3 -> "overheat"; 4 -> "dead"; 5 -> "over voltage"; 7 -> "cold"; else -> "unknown"
+        2 -> tr("good", "gut"); 3 -> tr("overheat", "überhitzt"); 4 -> tr("dead", "defekt"); 5 -> tr("over voltage", "Überspannung"); 7 -> tr("cold", "kalt"); else -> tr("unknown", "unbekannt")
     }
     val cycles = sticky?.getIntExtra("android.os.extra.CYCLE_COUNT", -1)?.takeIf { it >= 0 }
         ?: r.extras.firstOrNull { it.first.contains("cycle", true) }?.second
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
-            Text("Battery", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Battery", "Akku"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Stat(eta, "at this rate")
-                Stat(if (fullMah > 0) String.format(Locale.US, "%.0f mAh", nowMah) else "–", "in the battery")
-                Stat(if (fullMah > 0) String.format(Locale.US, "%.0f mAh", fullMah) else "–", "full (est.)")
+                Stat(eta, tr("at this rate", "bei diesem Tempo"))
+                Stat(if (fullMah > 0) String.format(Lang.locale, "%.0f mAh", nowMah) else "–", tr("in the battery", "im Akku"))
+                Stat(if (fullMah > 0) String.format(Lang.locale, "%.0f mAh", fullMah) else "–", tr("full (est.)", "voll (geschätzt)"))
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Stat(health, "health")
-                Stat(sticky?.getStringExtra(android.os.BatteryManager.EXTRA_TECHNOLOGY) ?: "–", "type")
-                Stat(cycles?.toString() ?: "–", "cycles")
+                Stat(health, tr("health", "Zustand"))
+                Stat(sticky?.getStringExtra(android.os.BatteryManager.EXTRA_TECHNOLOGY) ?: "–", tr("type", "Art"))
+                Stat(cycles?.toString() ?: "–", tr("cycles", "Zyklen"))
             }
         }
     }
@@ -312,10 +331,10 @@ private fun RecentCharges(store: ChargeStore, tick: Int, count: Int) {
     val sessions = remember(tick / 10) { store.history().take(count) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
-            Text("Recent charges", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Recent charges", "Letzte Ladevorgänge"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             if (sessions.isEmpty()) Text(
-                "None yet: a charge is kept once it has run for a minute.",
+                tr("None yet: a charge is kept once it has run for a minute.", "Noch keine: Ein Ladevorgang wird gespeichert, wenn er eine Minute gelaufen ist."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -325,7 +344,7 @@ private fun RecentCharges(store: ChargeStore, tick: Int, count: Int) {
                     Text(s.mode.label, Modifier.weight(1f), color = colorFor(s.mode), style = MaterialTheme.typography.labelLarge)
                     Text("${s.startLevel}% → ${s.endLevel}%", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Text("${s.minutes} min", Modifier.weight(0.7f), style = MaterialTheme.typography.bodyMedium)
-                    Text(String.format(Locale.US, "peak %.1f W", s.peakWatts), Modifier.weight(1f),
+                    Text(String.format(Lang.locale, tr("peak %.1f W", "Spitze %.1f W"), s.peakWatts), Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -358,7 +377,7 @@ private fun WattRing(watts: Double, colour: Color, settling: Boolean) {
             Text(
                 // An explicit sign both ways: "+13.8" charging, "-3.1" draining,
                 // so the direction reads at a glance and not only from the minus.
-                if (settling) "—" else String.format(Locale.US, "%+.1f", watts),
+                if (settling) "—" else String.format(Lang.locale, "%+.1f", watts),
                 fontSize = 58.sp,
                 fontWeight = FontWeight.Light,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -366,7 +385,7 @@ private fun WattRing(watts: Double, colour: Color, settling: Boolean) {
             // The number keeps its sign, which makes one caption true both ways:
             // -3.1 watts into the battery is 3.1 watts coming out of it.
             Text(
-                "watts into the battery",
+                tr("watts into the battery", "Watt in den Akku"),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -376,9 +395,9 @@ private fun WattRing(watts: Double, colour: Color, settling: Boolean) {
 
 @Composable
 private fun ModeChip(r: Reading, colour: Color) {
-    val label = if (r.settling) "negotiating…" else r.mode.label
-    val detail = if (r.settling) "the contract is still being agreed"
-                 else if (r.mode == ChargeMode.UNKNOWN) "online ${r.online} - not in the measured set"
+    val label = if (r.settling) tr("negotiating…", "wird ausgehandelt …") else r.mode.label
+    val detail = if (r.settling) tr("the contract is still being agreed", "Handy und Ladegerät einigen sich noch")
+                 else if (r.mode == ChargeMode.UNKNOWN) "online ${r.online} - " + tr("not in the measured set", "nicht unter den gemessenen")
                  else r.mode.detail
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
@@ -407,12 +426,12 @@ private fun AxisToggle(socAxis: Boolean, onChange: (Boolean) -> Unit) {
         FilterChip(
             selected = socAxis,
             onClick = { onChange(true) },
-            label = { Text("Charge %") },
+            label = { Text(tr("Charge %", "Ladestand %")) },
         )
         FilterChip(
             selected = !socAxis,
             onClick = { onChange(false) },
-            label = { Text("Time") },
+            label = { Text(tr("Time", "Zeit")) },
         )
     }
 }
@@ -436,7 +455,7 @@ private fun BackgroundSwitch() {
         if (granted) {
             ChargeService.start(context)
         } else {
-            toast(context, "Without notifications the service cannot stay running")
+            toast(context, tr("Without notifications the service cannot stay running", "Ohne Benachrichtigungen kann die Messung nicht weiterlaufen"))
         }
         pending = false
     }
@@ -451,11 +470,11 @@ private fun BackgroundSwitch() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Measure with the screen off",
+                Text(tr("Measure with the screen off", "Bei ausgeschaltetem Bildschirm messen"),
                     style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    if (Probe.serviceRunning) "Running - the notification shows the watts"
-                    else "Otherwise the phone freezes the app once you leave it",
+                    if (Probe.serviceRunning) tr("Running - the notification shows the watts", "Läuft, die Benachrichtigung zeigt die Watt")
+                    else tr("Otherwise the phone freezes the app once you leave it", "Sonst hält das Handy die App an, sobald du sie verlässt"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -507,18 +526,22 @@ private fun RawFields(r: Reading) {
         Column(Modifier.padding(12.dp)) {
             val seconds = r.extrasAgeMs / 1000
             Text(
-                "From the sticky battery broadcast, last changed " +
-                    (if (seconds < 1) "just now" else "${seconds}s ago") +
-                    ". The system re-sends it only when something material " +
+                tr("From the sticky battery broadcast, last changed ", "Aus der Akku-Meldung des Systems, zuletzt geändert ") +
+                    (if (seconds < 1) tr("just now", "gerade eben") else tr("${seconds}s ago", "vor ${seconds} s")) +
+                    tr(". The system re-sends it only when something material " +
                     "changes - minutes apart when idle - so these sit still " +
                     "while the gauge above keeps moving.",
+                    ". Das System sendet sie nur neu, wenn sich etwas Wesentliches ändert, " +
+                    "im Leerlauf nur alle paar Minuten. Deshalb stehen diese Werte still, während sich die Anzeige oben weiter bewegt."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "max_charging_current and _voltage are 0 on this phone, so the " +
+                tr("max_charging_current and _voltage are 0 on this phone, so the " +
                     "charger side cannot be measured - only what reaches the battery.",
+                    "max_charging_current und _voltage sind auf diesem Handy 0. Die Seite des Ladegeräts " +
+                    "lässt sich also nicht messen, nur was im Akku ankommt."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -549,8 +572,10 @@ private fun HistoryScreen(
         }
         if (sessions.isEmpty()) {
             Text(
-                "Nothing yet. A charge is kept once it has run for a minute, " +
+                tr("Nothing yet. A charge is kept once it has run for a minute, " +
                     "so plugging in to check something does not fill this list.",
+                    "Noch nichts. Ein Ladevorgang wird gespeichert, wenn er eine Minute gelaufen ist. " +
+                    "Kurzes Einstecken füllt die Liste also nicht."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -574,8 +599,8 @@ private fun HistoryScreen(
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "${s.startLevel}% → ${s.endLevel}% in ${s.minutes} min · " +
-                            String.format(Locale.US, "peak %.1f W · avg %.1f W",
+                        "${s.startLevel}% → ${s.endLevel}% · ${s.minutes} min · " +
+                            String.format(Lang.locale, tr("peak %.1f W · avg %.1f W", "Spitze %.1f W · Mittel %.1f W"),
                                 s.peakWatts, s.averageWatts()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -603,7 +628,7 @@ private fun report(r: Reading): String = buildString {
 private fun copy(context: Context, label: String, text: String) {
     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
         .setPrimaryClip(ClipData.newPlainText(label, text))
-    toast(context, "Copied")
+    toast(context, tr("Copied", "Kopiert"))
 }
 
 private fun toast(context: Context, message: String) =
