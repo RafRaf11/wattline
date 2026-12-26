@@ -48,8 +48,8 @@ class ChargeService : Service() {
             return START_NOT_STICKY
         }
 
-        createChannel()
-        startInForeground(notification("Starting…", "measuring the charge"))
+        renameChannel(this)
+        startInForeground(notification(tr("Starting…", "Startet …"), tr("measuring the charge", "misst den Ladevorgang")))
         Probe.serviceRunning = true
         remember(this, true)
 
@@ -92,15 +92,15 @@ class ChargeService : Service() {
 
     private fun update(r: Reading) {
         val title = if (r.mode == ChargeMode.NONE) {
-            String.format(Locale.US, "%+.1f W · on battery", r.watts)
+            String.format(Lang.locale, tr("%+.1f W · on battery", "%+.1f W · Akkubetrieb"), r.watts)
         } else {
-            String.format(Locale.US, "%+.1f W · %s", r.watts, r.mode.label)
+            String.format(Lang.locale, "%+.1f W · %s", r.watts, r.mode.label)
         }
         val text = String.format(
-            Locale.US, "%d%% · %+.0f mA · %.2f V · %.1f °C",
+            Lang.locale, "%d%% · %+.0f mA · %.2f V · %.1f °C",
             r.level, r.amps * 1000, r.volts, r.tempC
         )
-        val short = String.format(Locale.US, "%.1f W", r.watts)
+        val short = String.format(Lang.locale, "%.1f W", r.watts)
         // Where the chip is available it prints the figure at the status bar's
         // own text size, so the icon goes back to being a symbol: the number
         // drawn into a 24dp box would only repeat it, smaller.
@@ -136,7 +136,7 @@ class ChargeService : Service() {
     private fun wattIcon(watts: Double): Icon {
         // Below 10 W a decimal still fits and matters - the difference between
         // 2 W and 9 W is the difference between a dead charger and a slow one.
-        val label = if (kotlin.math.abs(watts) < 9.95) String.format(Locale.US, "%.1f", watts)
+        val label = if (kotlin.math.abs(watts) < 9.95) String.format(Lang.locale, "%.1f", watts)
                     else Math.round(watts).toInt().toString()
 
         val height = 96f
@@ -200,23 +200,24 @@ class ChargeService : Service() {
                     setShortCriticalText(shortText)
                 }
             }
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .addAction(Notification.Action.Builder(null, tr("Stop", "Stopp"), stop).build())
             .build()
     }
 
     private fun manager() = getSystemService(NotificationManager::class.java)
 
-    private fun createChannel() {
-        val channel = NotificationChannel(
-            CHANNEL, "Charge measurement", NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = "The ongoing readout while a charge is measured."
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        }
-        manager().createNotificationChannel(channel)
-    }
-
     companion object {
+        /** Also after a change of language: the system shows the channel's name. */
+        fun renameChannel(c: Context) {
+            val channel = NotificationChannel(
+                CHANNEL, tr("Charge measurement", "Lademessung"), NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = tr("The ongoing readout while a charge is measured.", "Die laufende Anzeige, während ein Ladevorgang gemessen wird.")
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            c.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+
         private const val CHANNEL = "charge"
         private const val NOTIFICATION_ID = 1
         /** Whether a measurement is meant to run: only Stop ends it, a restart of the phone does not. */
