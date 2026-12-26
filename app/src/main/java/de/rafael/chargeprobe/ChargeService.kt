@@ -43,6 +43,7 @@ class ChargeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            remember(this, false)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -50,6 +51,7 @@ class ChargeService : Service() {
         createChannel()
         startInForeground(notification("Starting…", "measuring the charge"))
         Probe.serviceRunning = true
+        remember(this, true)
 
         if (loop == null) {
             loop = scope.launch {
@@ -217,6 +219,11 @@ class ChargeService : Service() {
     companion object {
         private const val CHANNEL = "charge"
         private const val NOTIFICATION_ID = 1
+        /** Whether a measurement is meant to run: only Stop ends it, a restart of the phone does not. */
+        private fun prefs(c: Context) = c.getSharedPreferences("service", Context.MODE_PRIVATE)
+        private fun remember(c: Context, on: Boolean) = prefs(c).edit().putBoolean("on", on).apply()
+        fun wanted(c: Context) = prefs(c).getBoolean("on", false)
+
         const val ACTION_STOP = "de.rafael.chargeprobe.STOP"
 
         fun start(context: Context) {
