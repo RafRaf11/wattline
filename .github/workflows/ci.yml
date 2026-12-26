@@ -37,11 +37,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --console=plain
+      - name: Build the APK
+        run: ./gradlew :app:assembleRelease --console=plain
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: wattline-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: wattline
+          path: app/build/outputs/apk/release/app-release.apk

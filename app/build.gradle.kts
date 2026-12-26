@@ -11,14 +11,15 @@ android {
         applicationId = "de.rafael.chargeprobe"
         minSdk = 28
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.11"
+        versionCode = 12
+        versionName = "0.12"
     }
 
     buildFeatures { compose = true }
 
     buildTypes {
-        release { isMinifyEnabled = false }
+        // The one to install: Android never optimises debuggable apps. Same key as before.
+        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") }
     }
 
     compileOptions {

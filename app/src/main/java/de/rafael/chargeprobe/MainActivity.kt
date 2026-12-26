@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -39,85 +40,26 @@ class MainActivity : ComponentActivity() {
         // Phones stay upright; tablets (600 dp and wider) turn with the device.
         if (resources.configuration.smallestScreenWidthDp < 600)
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        themeMode = getSharedPreferences("ui", Context.MODE_PRIVATE)
-            .getInt("theme", UiModeManager.MODE_NIGHT_AUTO)
-        setContent { ChargeProbeTheme { App() } }
+        enableEdgeToEdge()
+        setContent { CompactScale { NightlineTheme(compactTypography()) { App() } } }
     }
 }
 
-/** Light / dark / like the phone, kept in prefs "ui"/"theme". From Android 12 the platform keeps it
- *  too (setApplicationNightMode), so the system bars follow and the activity restarts in it. */
-private var themeMode by mutableIntStateOf(UiModeManager.MODE_NIGHT_AUTO)
-
-private fun setTheme(context: Context, mode: Int) {
-    themeMode = mode
-    context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putInt("theme", mode).apply()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-        context.getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
-}
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsScreen() {
+private fun SettingsScreen(close: () -> Unit) {
     val context = LocalContext.current
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp).widthIn(max = 640.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(tr("Language", "Sprache"), style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("" to tr("Like the phone", "Wie das Handy"), "de" to "Deutsch", "en" to "English").forEach { (tag, label) ->
-                FilterChip(Lang.choice == tag, { Lang.choose(context, tag); ChargeService.renameChannel(context) }, { Text(label) })
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(tr("Appearance", "Darstellung"), style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(UiModeManager.MODE_NIGHT_AUTO to tr("Like the phone", "Wie das Handy"), UiModeManager.MODE_NIGHT_NO to tr("Light", "Hell"), UiModeManager.MODE_NIGHT_YES to tr("Dark", "Dunkel")).forEach { (mode, label) ->
-                FilterChip(themeMode == mode, { setTheme(context, mode) }, { Text(label) })
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(tr("Measuring", "Messung"), style = MaterialTheme.typography.titleMedium)
-        BackgroundSwitch()
+    SettingsPage("Wattline", close, onLanguage = { ChargeService.renameChannel(context) }) {
+        SettingsGroup(tr("Measuring", "Messung")) { BackgroundSwitch() }
     }
 }
-
-@Composable
-private fun ChargeProbeTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val dark = when (themeMode) {
-        UiModeManager.MODE_NIGHT_YES -> true
-        UiModeManager.MODE_NIGHT_NO -> false
-        else -> isSystemInDarkTheme()
-    }
-    val view = androidx.compose.ui.platform.LocalView.current
-    SideEffect {
-        (view.context as? android.app.Activity)?.window?.let { w ->
-            androidx.core.view.WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
-        }
-    }
-    val scheme = when {
-        // The phone's own wallpaper colours, where the platform offers them.
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    CompactScale { MaterialTheme(colorScheme = scheme, typography = compactTypography(), content = content) }
-}
-
-@Composable
-private fun isSystemInDarkTheme(): Boolean =
-    androidx.compose.foundation.isSystemInDarkTheme()
 
 /** Each mode gets its own colour, used by the ring, the chip and the chart. */
 @Composable
 private fun colorFor(mode: ChargeMode): Color = when (mode) {
-    ChargeMode.PPS -> Color(0xFF2E7D32)
-    ChargeMode.PD, ChargeMode.HV_9V -> Color(0xFF1565C0)
-    ChargeMode.SLOW_5V -> Color(0xFFEF6C00)
-    ChargeMode.WIRELESS -> Color(0xFF6A1B9A)
+    ChargeMode.PPS -> Color(if (Look.dark) 0xFF5BD495 else 0xFF2E7D32)
+    ChargeMode.PD, ChargeMode.HV_9V -> Color(if (Look.dark) 0xFF6FB1F5 else 0xFF1565C0)
+    ChargeMode.SLOW_5V -> Color(if (Look.dark) 0xFFFFA94D else 0xFFEF6C00)
+    ChargeMode.WIRELESS -> Color(if (Look.dark) 0xFFCB9CEB else 0xFF6A1B9A)
     ChargeMode.UNKNOWN -> MaterialTheme.colorScheme.tertiary
     ChargeMode.NONE -> MaterialTheme.colorScheme.outline
 }
@@ -133,7 +75,7 @@ private fun App() {
     var showHistory by remember { mutableStateOf(false) }
     // Saved, because a change of light and dark starts the screen anew.
     var settings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(settings || showHistory) { if (settings) settings = false else showHistory = false }
+    androidx.activity.compose.BackHandler(showHistory && !settings) { showHistory = false }
     // Against state of charge by default: it is the axis that makes a taper
     // comparable between two chargers, which is the whole point of the curve.
     var socAxis by remember { mutableStateOf(true) }
@@ -149,26 +91,15 @@ private fun App() {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (settings) tr("Settings", "Einstellungen") else if (showHistory) tr("Past charges", "Frühere Ladevorgänge") else "Wattline") },
-                actions = {
-                    if (settings) TextButton({ settings = false }) { Text(tr("Done", "Fertig")) }
-                    else {
-                        TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) tr("Live", "Live") else tr("History", "Verlauf")) }
-                        IconButton({ settings = true }) {
-                            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_settings), tr("Settings", "Einstellungen"))
-                        }
-                    }
-                },
-            )
-        }
-    ) { padding ->
-        Box(Modifier.padding(padding)) {
-            if (settings) SettingsScreen()
-            else if (showHistory) HistoryScreen(store, tick, socAxis) { socAxis = it }
-            else reading?.let { LiveScreen(it, store, tick, socAxis) { socAxis = it } }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.safeDrawingPadding()) {
+            if (settings) SettingsScreen { settings = false } else {
+                AppBar(if (showHistory) tr("Past charges", "Frühere Ladevorgänge") else "Wattline", { settings = true }) {
+                    TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) tr("Live", "Live") else tr("History", "Verlauf")) }
+                }
+                if (showHistory) HistoryScreen(store, tick, socAxis) { socAxis = it }
+                else reading?.let { LiveScreen(it, store, tick, socAxis) { socAxis = it } }
+            }
         }
     }
 }
@@ -231,7 +162,7 @@ private fun LiveScreen(
         }
         val tools: @Composable ColumnScope.() -> Unit = {
             Spacer(Modifier.height(12.dp))
-            BackgroundSwitch()
+            Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainer) { BackgroundSwitch() }
             Spacer(Modifier.height(8.dp))
             FlowRowButtons {
                 OutlinedButton(onClick = { copy(context, "Wattline", report(r)) }) { Text(tr("Copy readout", "Werte kopieren")) }
@@ -460,39 +391,19 @@ private fun BackgroundSwitch() {
         pending = false
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(tr("Measure with the screen off", "Bei ausgeschaltetem Bildschirm messen"),
-                    style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    if (Probe.serviceRunning) tr("Running - the notification shows the watts", "Läuft, die Benachrichtigung zeigt die Watt")
-                    else tr("Otherwise the phone freezes the app once you leave it", "Sonst hält das Handy die App an, sobald du sie verlässt"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = Probe.serviceRunning,
-                enabled = !pending,
-                onCheckedChange = { on ->
-                    if (!on) {
-                        ChargeService.stop(context)
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        pending = true
-                        ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        ChargeService.start(context)
-                    }
-                },
-            )
+    SwitchRow(
+        tr("Measure with the screen off", "Bei ausgeschaltetem Bildschirm messen"),
+        if (Probe.serviceRunning) tr("Running - the notification shows the watts", "Läuft, die Benachrichtigung zeigt die Watt")
+        else tr("Otherwise the phone freezes the app once you leave it", "Sonst hält das Handy die App an, sobald du sie verlässt"),
+        Probe.serviceRunning, enabled = !pending,
+    ) { on ->
+        if (!on) {
+            ChargeService.stop(context)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pending = true
+            ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            ChargeService.start(context)
         }
     }
 }
@@ -519,7 +430,7 @@ private fun Stat(value: String, label: String) {
 @Composable
 private fun RawFields(r: Reading) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
