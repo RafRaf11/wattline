@@ -139,30 +139,7 @@ class ChargeService : Service() {
         val label = if (kotlin.math.abs(watts) < 9.95) String.format(Lang.locale, "%.1f", watts)
                     else Math.round(watts).toInt().toString()
 
-        val height = 96f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textAlign = Paint.Align.LEFT
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textSize = height
-        }
-        // Scale so the digits themselves - not the font's line box, which
-        // carries room for accents and descenders - fill the height.
-        val bounds = android.graphics.Rect()
-        paint.getTextBounds("0", 0, 1, bounds)
-        paint.textSize = height * height / bounds.height()
-
-        paint.getTextBounds(label, 0, label.length, bounds)
-        val width = (bounds.width() + height * 0.18f).toInt().coerceAtLeast(1)
-
-        val bitmap = Bitmap.createBitmap(width, height.toInt(), Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).drawText(
-            label,
-            (width - bounds.width()) / 2f - bounds.left,
-            height - bounds.bottom.toFloat(),
-            paint,
-        )
-        return Icon.createWithBitmap(bitmap)
+        return Icon.createWithBitmap(wattBitmap(label))
     }
 
     private fun notification(
@@ -243,4 +220,28 @@ class ChargeService : Service() {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
             .invoke(null, "ro.build.version.oneui") as String
     }.getOrNull()?.toIntOrNull() ?: 0
+}
+
+/** [label] in white, filling the bitmap from edge to edge. Nothing may stick out: a comma hangs below the digits. */
+internal fun wattBitmap(label: String): Bitmap {
+    val height = 96f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.LEFT
+        // Narrow digits: the system shrinks a wide icon to fit, which makes it lower too.
+        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        textSize = height
+    }
+    // Scale so the glyphs themselves - not the font's line box, which
+    // carries room for accents and descenders - fill the height.
+    val bounds = android.graphics.Rect()
+    paint.getTextBounds(label, 0, label.length, bounds)
+    paint.textSize = height * (height - 2) / bounds.height()
+
+    paint.getTextBounds(label, 0, label.length, bounds)
+    val width = (bounds.width() + height * 0.18f).toInt().coerceAtLeast(1)
+
+    val bitmap = Bitmap.createBitmap(width, height.toInt(), Bitmap.Config.ARGB_8888)
+    Canvas(bitmap).drawText(label, (width - bounds.width()) / 2f - bounds.left, (height - bounds.height()) / 2f - bounds.top, paint)
+    return bitmap
 }
