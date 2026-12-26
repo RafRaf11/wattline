@@ -228,7 +228,8 @@ internal fun wattBitmap(label: String): Bitmap {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.LEFT
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        // Narrow digits: the system shrinks a wide icon to fit, which makes it lower too.
+        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         textSize = height
     }
     // Scale so the glyphs themselves - not the font's line box, which
