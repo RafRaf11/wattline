@@ -135,7 +135,7 @@ class Sampler(private val context: Context) {
         return sorted[sorted.size / 2]
     }
 
-    /** Vendors disagree: some report microamps, some milliamps. */
+    /** Vendors disagree: some report microamps, some milliamps. Long.MIN_VALUE says there is no figure. */
     private fun normalise(raw: Long): Double =
-        if (abs(raw) in 1..99_999) raw / 1000.0 else raw / 1_000_000.0
+        if (raw == Long.MIN_VALUE) 0.0 else if (abs(raw) in 1..99_999) raw / 1000.0 else raw / 1_000_000.0
 }

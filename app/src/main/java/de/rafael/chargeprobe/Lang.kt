@@ -7,7 +7,6 @@ import android.content.res.Resources
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The text in the language in use. Both languages stand side by side where the text is used. */
@@ -23,7 +22,6 @@ object Lang {
         private set
 
     val locale: Locale get() = if (german) Locale.GERMAN else Locale.ENGLISH
-    val day: DateTimeFormatter get() = DateTimeFormatter.ofPattern(tr("EEE d MMM", "EEE d. MMM"), locale)
 
     private fun prefs(c: Context) = c.getSharedPreferences("language", Context.MODE_PRIVATE)
 
@@ -42,6 +40,6 @@ object Lang {
 
 /** Sets the language before any screen or reminder needs it. */
 class LangApp : Application() {
-    override fun onCreate() { super.onCreate(); Lang.load(this) }
+    override fun onCreate() { super.onCreate(); Lang.load(this); Look.load(this) }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); Lang.load(this) }
 }

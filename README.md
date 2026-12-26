@@ -219,8 +219,8 @@ unnecessary, since Android already drops overflow icons when the bar fills up.
 ## Build
 
 ```bash
-./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Needs JDK 17+ and an Android SDK with platform 37 (set `ANDROID_HOME` or `sdk.dir` in
