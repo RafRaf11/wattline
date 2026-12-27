@@ -17,10 +17,17 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/charging.png" width="260" alt="Charging over USB-PD PPS: watts into the battery, the charger contract, current, voltage and temperature">
-  <img src="docs/screenshots/live.png" width="260" alt="The live screen: watts into the battery, charge state, current, voltage and temperature">
+  <img src="docs/screenshots/charging.png" width="260" alt="Charging over USB-PD PPS on a phone: watts into the battery, the charger contract, current, voltage and temperature">
   <img src="docs/screenshots/history.png" width="260" alt="Past charges, each with its charger type and a power-over-charge curve">
+  <img src="docs/screenshots/light.png" width="260" alt="The same charging screen in the light colours">
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/tablet-history.png" width="540" alt="Past charges on a tablet held sideways, two in a row">
+  <img src="docs/screenshots/tall-charging.png" width="250" alt="Charging on a tablet held upright, with the curve and recent charges">
+</p>
+
+<p align="center"><sub>Phone and tablet, with made-up charges.</sub></p>
 
 ## What it shows
 
